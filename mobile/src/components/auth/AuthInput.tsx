@@ -1,7 +1,6 @@
+import { themedStyles, usePreferences, useTheme } from '../../providers/AppPreferences';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { colors } from '../../theme/colors';
-import { typography } from '../../theme/typography';
 import { AuthIcon, type IconName } from './AuthIcon';
 
 type Props = TextInputProps & {
@@ -12,6 +11,9 @@ type Props = TextInputProps & {
 };
 
 export function AuthInput({ label, icon, accessory, hidePlaceholderOnFocus = false, placeholder, onChangeText, ...props }: Props) {
+  const styles = useStyles();
+  const { colors, typography } = useTheme();
+  const { preferences } = usePreferences();
   const [focused, setFocused] = useState(false);
   const [placeholderHidden, setPlaceholderHidden] = useState(false);
 
@@ -24,6 +26,7 @@ export function AuthInput({ label, icon, accessory, hidePlaceholderOnFocus = fal
           accessibilityLabel={label}
           placeholderTextColor={colors.muted}
           selectionColor={colors.focus}
+          keyboardAppearance={preferences.appearance}
           {...props}
           placeholder={placeholderHidden ? '' : placeholder}
           onFocus={event => {
@@ -48,9 +51,9 @@ export function AuthInput({ label, icon, accessory, hidePlaceholderOnFocus = fal
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   field: { gap: 8 },
   box: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   focused: { borderColor: colors.focus, borderWidth: 2, paddingHorizontal: 15 },
   input: { flex: 1, minHeight: 54, paddingVertical: 8, color: colors.ink, fontSize: 16 },
-});
+}));

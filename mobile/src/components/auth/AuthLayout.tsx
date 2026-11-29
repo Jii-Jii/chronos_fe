@@ -1,9 +1,8 @@
+import { themedStyles, useTheme, useTranslation } from '../../providers/AppPreferences';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
-import { typography } from '../../theme/typography';
 import { AuthIcon, BrandIcon, type IconName } from './AuthIcon';
 
 export function AuthLayout({ children, footer, onBack, showBrand, dark, splash }: {
@@ -14,6 +13,8 @@ export function AuthLayout({ children, footer, onBack, showBrand, dark, splash }
   dark?: boolean;
   splash?: boolean;
 }) {
+  const { t } = useTranslation();
+  const styles = useStyles();
   return (
     <SafeAreaView style={[styles.safe, dark && styles.dark, splash && styles.splash]}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -21,7 +22,7 @@ export function AuthLayout({ children, footer, onBack, showBrand, dark, splash }
           <View style={styles.content}>
             {onBack && (
               <View style={styles.header}>
-                <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Go back" style={styles.back}>
+                <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={t("Go back")} style={styles.back}>
                   <AuthIcon name="back" size={18} />
                 </Pressable>
                 {showBrand && <BrandIcon size={64} />}
@@ -42,6 +43,8 @@ export function Heading({ title, children, center = false, dark = false }: {
   center?: boolean;
   dark?: boolean;
 }) {
+  const styles = useStyles();
+  const { typography } = useTheme();
   const alignment = center ? styles.centerText : undefined;
   return (
     <View style={styles.heading}>
@@ -52,6 +55,8 @@ export function Heading({ title, children, center = false, dark = false }: {
 }
 
 export function AuthLink({ before, label, onPress }: { before?: string; label: string; onPress: () => void }) {
+  const styles = useStyles();
+  const { typography } = useTheme();
   return (
     <Text style={[typography.small, styles.centerText]}>
       {before && before + ' '}
@@ -61,20 +66,28 @@ export function AuthLink({ before, label, onPress }: { before?: string; label: s
 }
 
 export function AuthMessage({ children, error = false }: { children: string; error?: boolean }) {
-  return <Text accessibilityLiveRegion="polite" style={[typography.small, error && styles.error]}>{children}</Text>;
+  const styles = useStyles();
+  const { typography } = useTheme();
+  const { t } = useTranslation();
+  return <Text accessibilityLiveRegion="polite" style={[typography.small, error && styles.error]}>{t(children)}</Text>;
 }
 
 export function IconTile({ name }: { name: IconName }) {
-  return <View style={styles.tile}><AuthIcon name={name} size={30} /></View>;
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return <View style={styles.tile}><AuthIcon name={name} tint={colors.onPeach} size={30} /></View>;
 }
 
-export function AuthCheckbox({ checked, onChange, children }: {
+export function AuthCheckbox({ checked, onChange, children, disabled = false }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   children: string;
+  disabled?: boolean;
 }) {
+  const styles = useStyles();
+  const { colors, typography } = useTheme();
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => onChange(!checked)}
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked, disabled }} disabled={disabled} onPress={() => onChange(!checked)}
       style={styles.checkboxRow}>
       <View style={[styles.checkbox, checked && styles.checked]}>
         {checked && <AuthIcon name="check" size={15} tint={colors.onDark} />}
@@ -91,10 +104,10 @@ export const authStyles = StyleSheet.create({
   hero: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.lg },
 });
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   fill: { flex: 1 },
   safe: { flex: 1, backgroundColor: colors.cream },
-  dark: { backgroundColor: colors.darkBottom, experimental_backgroundImage: 'linear-gradient(145deg, #644133, #4D2B21)' },
+  dark: { backgroundColor: colors.darkBottom, experimental_backgroundImage: `linear-gradient(145deg, ${colors.darkTop}, ${colors.darkBottom})` },
   splash: { backgroundColor: colors.dark, experimental_backgroundImage: undefined },
   viewport: { flexGrow: 1, alignItems: 'center' },
   content: { flexGrow: 1, width: '100%', maxWidth: 480, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.lg },
@@ -111,4 +124,4 @@ const styles = StyleSheet.create({
   checkboxLabel: { flexShrink: 1 },
   checkbox: { width: 22, height: 22, borderRadius: 7, borderWidth: 1, borderColor: colors.primary, justifyContent: 'center', alignItems: 'center' },
   checked: { backgroundColor: colors.primary },
-});
+}));

@@ -13,4 +13,21 @@ export const colors = {
   darkBottom: '#4D2B21',
   onDark: '#FFF7F0',
   error: '#9B2F23',
+  onPeach: '#45261D',
+};
+
+export const darkColors: typeof colors = {
+  ...colors,
+  cream: '#211712',
+  surface: '#30221C',
+  ink: '#FFF2E9',
+  primary: '#734B3D',
+  muted: '#E1BFAF',
+  placeholder: '#C2A497',
+  border: '#775649',
+  focus: '#F2B28C',
+  dark: '#301A13',
+  darkTop: '#422B22',
+  darkBottom: '#261711',
+  error: '#FFB4A9',
 };

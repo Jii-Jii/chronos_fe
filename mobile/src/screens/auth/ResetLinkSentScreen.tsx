@@ -1,13 +1,16 @@
+import { themedStyles, useTheme, useTranslation } from '../../providers/AppPreferences';
 import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { AuthButton } from '../../components/auth/AuthButton';
 import { AuthIcon } from '../../components/auth/AuthIcon';
 import { AuthLayout, AuthLink, AuthMessage, Heading, authStyles } from '../../components/auth/AuthLayout';
 import { authService } from '../../services/authService';
-import { colors } from '../../theme/colors';
 import type { AuthNavigation } from '../../types/auth';
 
 export function ResetLinkSentScreen({ email, navigation }: { email: string; navigation: AuthNavigation }) {
+  const { t } = useTranslation();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [feedback, setFeedback] = useState({ text: '', error: false });
 
   async function openEmail() {
@@ -29,10 +32,10 @@ export function ResetLinkSentScreen({ email, navigation }: { email: string; navi
     <AuthLayout onBack={navigation.back} footer={
       <>
         <View style={authStyles.actions}>
-          <AuthButton label="Open email app" onPress={openEmail} />
-          <AuthButton label="Back to sign in" variant="outline" onPress={navigation.toSignIn} />
+          <AuthButton label={t("Open email app")} onPress={openEmail} />
+          <AuthButton label={t("Back to sign in")} variant="outline" onPress={navigation.toSignIn} />
         </View>
-        <AuthLink before="Didn’t get it?" label="Resend link" onPress={resend} />
+        <AuthLink before={t("Didn’t get it?")} label={t("Resend link")} onPress={resend} />
         {feedback.text !== '' && <AuthMessage error={feedback.error}>{feedback.text}</AuthMessage>}
       </>
     }>
@@ -40,15 +43,15 @@ export function ResetLinkSentScreen({ email, navigation }: { email: string; navi
         <View style={styles.outer}>
           <View style={styles.inner}><AuthIcon name="mailCheck" tint={colors.peach} size={38} /></View>
         </View>
-        <Heading title="Check your inbox" center>
-          We sent a password reset link to {email}. It expires in 30 minutes.
+        <Heading title={t("Check your inbox")} center>
+          {t('We sent a password reset link to {email}. It expires in 30 minutes.', { email })}
         </Heading>
       </View>
     </AuthLayout>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   outer: { width: 132, height: 132, borderRadius: 66, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.peach },
   inner: { width: 92, height: 92, borderRadius: 46, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
-});
+}));

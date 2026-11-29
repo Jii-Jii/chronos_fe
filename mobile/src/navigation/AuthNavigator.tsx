@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Keyboard, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { AuthButton } from '../components/auth/AuthButton';
-import { AuthLayout, Heading } from '../components/auth/AuthLayout';
 import { AllSetScreen } from '../screens/auth/AllSetScreen';
 import { CreateAccountScreen } from '../screens/auth/CreateAccountScreen';
 import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
@@ -11,13 +9,21 @@ import { SignInScreen } from '../screens/auth/SignInScreen';
 import { SplashScreen } from '../screens/auth/SplashScreen';
 import { VerifyEmailScreen } from '../screens/auth/VerifyEmailScreen';
 import { WelcomeScreen } from '../screens/auth/WelcomeScreen';
+import { authService } from '../services/authService';
+import { usePreferences } from '../providers/AppPreferences';
 import type { AuthNavigation, AuthRoute } from '../types/auth';
+import { MainNavigator } from './MainNavigator';
 
 export function AuthNavigator() {
+  const { preferences } = usePreferences();
   const [stack, setStack] = useState<AuthRoute[]>([{ name: 'Splash' }]);
   const current = stack[stack.length - 1].name;
 
   const showWelcome = useCallback(() => setStack([{ name: 'Welcome' }]), []);
+  function signOut() {
+    authService.signOut();
+    showWelcome();
+  }
   const back = useCallback(() => {
     Keyboard.dismiss();
     setStack(routes => routes.length > 1 ? routes.slice(0, -1) : routes);
@@ -43,13 +49,14 @@ export function AuthNavigator() {
   };
 
   useEffect(() => {
+    if (current === 'Main') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (stack.length === 1) return false;
       back();
       return true;
     });
     return () => subscription.remove();
-  }, [back, stack.length]);
+  }, [back, current, stack.length]);
 
   function screen(route: AuthRoute) {
     switch (route.name) {
@@ -61,18 +68,13 @@ export function AuthNavigator() {
       case 'ForgotPassword': return <ForgotPasswordScreen initialEmail={route.email} navigation={navigation} />;
       case 'ResetLinkSent': return <ResetLinkSentScreen email={route.email} navigation={navigation} />;
       case 'AllSet': return <AllSetScreen firstName={route.firstName} navigation={navigation} />;
-      case 'Schedule':
-        return (
-          <AuthLayout footer={<AuthButton label="Sign out" onPress={showWelcome} />}>
-            <Heading title="Your schedule">You’re signed in to Chronos.</Heading>
-          </AuthLayout>
-        );
+      case 'Main': return <MainNavigator profile={authService.getSession()} onSignOut={signOut} />;
     }
   }
 
   return (
     <View style={styles.fill}>
-      <StatusBar style={current === 'Splash' || current === 'Welcome' || current === 'AllSet' ? 'light' : 'dark'} />
+      <StatusBar style={preferences.appearance === 'dark' || current === 'Splash' || current === 'Welcome' || current === 'AllSet' ? 'light' : 'dark'} />
       {stack.map((route, index) => (
         <View key={route.name + index} style={index === stack.length - 1 ? styles.fill : styles.hidden}>
           {screen(route)}

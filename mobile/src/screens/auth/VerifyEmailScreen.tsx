@@ -1,3 +1,4 @@
+import { useTheme, useTranslation } from '../../providers/AppPreferences';
 import { useEffect, useState } from 'react';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { AuthButton } from '../../components/auth/AuthButton';
@@ -15,7 +16,6 @@ import {
   authService,
   resendDelaySeconds,
 } from '../../services/authService';
-import { typography } from '../../theme/typography';
 import type { AuthNavigation } from '../../types/auth';
 
 const styles = StyleSheet.create({
@@ -29,6 +29,8 @@ export function VerifyEmailScreen({
   email: string;
   navigation: AuthNavigation;
 }) {
+  const { t } = useTranslation();
+  const { typography } = useTheme();
   const [code, setCode] = useState('');
   const [deadline, setDeadline] = useState(
     () => Date.now() + resendDelaySeconds * 1000,
@@ -76,13 +78,13 @@ export function VerifyEmailScreen({
       footer={
         <>
           <AuthButton
-            label="Verify & continue"
+            label={t("Verify & continue")}
             disabled={code.length !== 6}
             onPress={verify}
           />
           <AuthLink
-            before="Wrong email?"
-            label="Change it"
+            before={t("Wrong email?")}
+            label={t("Change it")}
             onPress={navigation.back}
           />
         </>
@@ -90,8 +92,7 @@ export function VerifyEmailScreen({
     >
       <View style={authStyles.group}>
         <IconTile name="mailCheck" />
-        <Heading title="Verify your email">
-          Enter the 6-digit code we sent to{' '}
+        <Heading title={t("Verify your email")}>{t("Enter the 6-digit code we sent to")}{' '}
           <Text style={typography.strong}>{email}</Text>
         </Heading>
         <OTPInput
@@ -103,12 +104,12 @@ export function VerifyEmailScreen({
         />
         {remaining > 0 ? (
           <Text style={[typography.small, styles.centeredText]}>
-            Didn’t get it? Resend in 0:{String(remaining).padStart(2, '0')}
+            {t('Didn’t get it? Resend in 0:{seconds}', { seconds: String(remaining).padStart(2, '0') })}
           </Text>
         ) : (
           <AuthLink
-            before="Didn’t get it?"
-            label="Resend code"
+            before={t("Didn’t get it?")}
+            label={t("Resend code")}
             onPress={resend}
           />
         )}
