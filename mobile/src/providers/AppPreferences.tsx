@@ -3,7 +3,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, darkColors } from '../theme/colors';
 import { createTypography } from '../theme/typography';
 import { translate, type Language } from '../i18n/messages';
-import { authService } from '../services/authService';
 
 type Preferences = { appearance: 'light' | 'dark'; language: Language; reminders: boolean };
 const defaults: Preferences = { appearance: 'light', language: 'en', reminders: false };
@@ -30,7 +29,7 @@ export function AppPreferences({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     async function restore() {
-      const [saved] = await Promise.allSettled([AsyncStorage.getItem(storageKey), authService.restoreProfile()]);
+      const [saved] = await Promise.allSettled([AsyncStorage.getItem(storageKey)]);
       if (!active) return;
       if (saved.status === 'fulfilled' && saved.value) {
         try {

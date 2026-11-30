@@ -4,8 +4,7 @@ import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View,
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import appConfig from '../../../app.json';
-import { demoProfile } from '../../services/authService';
-import { photoUri } from '../../services/profilePhotos';
+import { avatarImage } from '../../services/authService';
 import type { AuthProfile } from '../../types/auth';
 import { AuthIcon, type IconName } from '../auth/AuthIcon';
 import { ProfileAvatar } from './ProfileAvatar';
@@ -28,8 +27,8 @@ export function AccountSidebar({ profile, items, settings, onClose, onSignOut, o
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useStyles();
-  const name = profile?.name.trim() || demoProfile.name;
-  const email = profile?.email.trim() || demoProfile.email;
+  const name = profile?.name.trim() ?? '';
+  const email = profile?.email.trim() ?? '';
   const { width } = useWindowDimensions();
   const panelWidth = Math.min(width * 0.86, 393);
   const [progress] = useState(() => new Animated.Value(0));
@@ -61,7 +60,7 @@ export function AccountSidebar({ profile, items, settings, onClose, onSignOut, o
               <View style={styles.profile}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`${t('Edit profile for {name}', { name })}, ${email}`}
                   onPress={onEditProfile} style={({ pressed }) => [styles.profileLink, pressed && styles.pressed]}>
-                  <ProfileAvatar name={name} uri={profile?.photo ? photoUri(profile.photo) : undefined} />
+                  <ProfileAvatar name={name} image={avatarImage(profile)} />
                   <View style={styles.identity}>
                     <Text style={styles.name}>{name}</Text>
                     <Text style={styles.email}>{email}</Text>

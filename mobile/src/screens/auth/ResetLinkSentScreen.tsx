@@ -4,7 +4,7 @@ import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { AuthButton } from '../../components/auth/AuthButton';
 import { AuthIcon } from '../../components/auth/AuthIcon';
 import { AuthLayout, AuthLink, AuthMessage, Heading, authStyles } from '../../components/auth/AuthLayout';
-import { authService } from '../../services/authService';
+import { authError, authService } from '../../services/authService';
 import type { AuthNavigation } from '../../types/auth';
 
 export function ResetLinkSentScreen({ email, navigation }: { email: string; navigation: AuthNavigation }) {
@@ -23,9 +23,13 @@ export function ResetLinkSentScreen({ email, navigation }: { email: string; navi
     }
   }
 
-  function resend() {
-    authService.requestPasswordReset(email);
-    setFeedback({ text: 'Reset link requested again.', error: false });
+  async function resend() {
+    try {
+      await authService.requestPasswordReset(email);
+      setFeedback({ text: 'Reset link requested again.', error: false });
+    } catch (reason) {
+      setFeedback({ text: authError(reason), error: true });
+    }
   }
 
   return (

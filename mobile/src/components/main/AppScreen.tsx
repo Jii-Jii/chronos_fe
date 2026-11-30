@@ -6,7 +6,7 @@ import { ProfileAvatar } from './ProfileAvatar';
 
 export const HeaderProfileContext = createContext<{
   name: string;
-  uri?: string;
+  image?: { uri: string; headers?: Record<string, string> };
   onPress?: () => void;
 } | null>(null);
 
@@ -60,7 +60,7 @@ export function AppScreen({ title, left, right, showProfile = false, footer, chi
           <Pressable accessibilityRole="button" accessibilityLabel={t('Edit Profile')}
             accessibilityState={{ disabled: !profile.onPress }} disabled={!profile.onPress}
             onPress={profile.onPress} style={({ pressed }) => pressed && styles.pressed}>
-            <ProfileAvatar name={profile.name} uri={profile.uri} size={44} />
+            <ProfileAvatar name={profile.name} image={profile.image} size={44} />
           </Pressable>
         )}
       </View>

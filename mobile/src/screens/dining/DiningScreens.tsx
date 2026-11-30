@@ -1,18 +1,25 @@
-import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
 import { AuthButton } from '../../components/auth/AuthButton';
 import { AuthIcon } from '../../components/auth/AuthIcon';
 import { AuthCheckbox } from '../../components/auth/AuthLayout';
 import { AuthInput } from '../../components/auth/AuthInput';
 import { AppScreen, HeaderButton, type HeaderAction } from '../../components/main/AppScreen';
 import { themedStyles, useTheme, useTranslation } from '../../providers/AppPreferences';
-import { availableTimes, mockRestaurantReviews, restaurants, validBookingContact, validReservation, type BookingDraft, type Restaurant } from '../../services/dining';
+import { errorMessage } from '../../services/api';
+import { loadReviews, maxGuests, searchRestaurants, validBookingContact, type BookingDraft, type Restaurant, type Review } from '../../services/dining';
 import { dateKey, formatDate, isValidDate, offsetDays, weekDays } from '../../services/scheduleDates';
 
-const restaurantImages: Record<string, number> = {
-  'cantina-197': require('../../../assets/images/cantina-197.jpg'),
-  'taberna-da-rua': require('../../../assets/images/taberna-da-rua.jpg'),
-};
+function RestaurantImage({ restaurant, style }: { restaurant: Restaurant; style: StyleProp<ImageStyle> }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const [failed, setFailed] = useState(false);
+  if (!restaurant.imageUrl || failed) {
+    return <View style={[style as StyleProp<ViewStyle>, styles.imageFallback]}><AuthIcon name="utensils" tint={colors.onPeach} /></View>;
+  }
+  return <Image source={{ uri: restaurant.imageUrl }} accessibilityLabel={restaurant.name} resizeMode="cover"
+    onError={() => setFailed(true)} style={style} />;
+}
 
 function Choice({ label, active, onPress, wide = false }: {
   label: string;
@@ -48,46 +55,79 @@ export function DiningScreen({ menuAction, onOpen, onReserve }: {
   onReserve: (restaurant: Restaurant, date: string, time: string) => void;
 }) {
   const styles = useStyles();
-  const { t } = useTranslation();
-  const [filter, setFilter] = useState<string | null>('Portuguese');
-  const now = new Date();
-  const today = dateKey(now);
-  const visible = restaurants.filter(restaurant => !filter || restaurant.tags.includes(filter));
-  const tonight = visible.some(restaurant => availableTimes(restaurant, today, 2, now).length > 0);
-  const date = tonight ? today : offsetDays(today, 1);
+  const { t, locale } = useTranslation();
+  const { colors } = useTheme();
+  const [restaurants, setRestaurants] = useState<Restaurant[] | null>(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [filter, setFilter] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    searchRestaurants(2).then(
+      found => { if (active) setRestaurants(found); },
+      reason => { if (active) setError(errorMessage(reason)); },
+    );
+    return () => { active = false; };
+  }, [attempt]);
+
+  const today = dateKey(new Date());
+  // Filter chips: the six most common cuisines and tags.
+  const tagCounts = new Map<string, number>();
+  for (const tag of (restaurants ?? []).flatMap(restaurant => restaurant.tags)) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+  const tags = [...tagCounts].sort((first, second) => second[1] - first[1]).slice(0, 6).map(([tag]) => tag);
+  const matching = (restaurants ?? []).filter(restaurant => !filter || restaurant.tags.includes(filter));
+  // Show the earliest day any of these restaurants can still seat two, and only the restaurants free that day.
+  const date = matching.flatMap(restaurant => restaurant.slots.map(slot => slot.date)).sort()[0] ?? today;
+  const visible = matching.filter(restaurant => restaurant.slots.some(slot => slot.date === date));
+  const day = formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' }, locale);
+  const when = date === today ? 'tonight' : date === offsetDays(today, 1) ? 'tomorrow' : 'later';
 
   return (
     <AppScreen title={t('Dining')} left={menuAction} showProfile>
       <View style={[styles.card, styles.row]}>
         <AuthIcon name="utensils" />
         <View style={styles.grow}>
-          <Text style={styles.cardTitle}>{t('Near Alfama, Lisbon')}</Text>
-          <Text style={styles.small}>{t(tonight ? 'Tonight · Table for 2' : 'Tomorrow · Table for 2')}</Text>
+          <Text style={styles.cardTitle}>{t('Find a table')}</Text>
+          <Text style={styles.small}>{when === 'tonight' ? t('Tonight · Table for 2') : when === 'tomorrow' ? t('Tomorrow · Table for 2')
+            : t('{date} · Table for 2', { date: day })}</Text>
         </View>
       </View>
-      <View style={styles.wrap}>
-        {['Portuguese', 'Seafood', 'Riverside'].map(tag => (
-          <Choice key={tag} label={t(tag)} active={filter === tag} onPress={() => setFilter(filter === tag ? null : tag)} />
-        ))}
-      </View>
-      <Text accessibilityRole="header" style={styles.section}>{t(tonight ? 'Available tonight' : 'Available tomorrow')}</Text>
+      {tags.length > 0 && (
+        <View style={styles.wrap}>
+          {tags.map(tag => (
+            <Choice key={tag} label={t(tag)} active={filter === tag} onPress={() => setFilter(filter === tag ? null : tag)} />
+          ))}
+        </View>
+      )}
+      {restaurants === null && !error && <ActivityIndicator accessibilityLabel={t('Loading restaurants')} color={colors.ink} />}
+      {restaurants === null && !!error && (
+        <View style={styles.card}>
+          <Text accessibilityRole="alert" style={styles.body}>{t(error)}</Text>
+          <AuthButton label={t('Try again')} variant="outline" onPress={() => { setError(''); setAttempt(count => count + 1); }} />
+        </View>
+      )}
+      {restaurants !== null && visible.length === 0 && (
+        <View style={styles.card}><Text style={styles.body}>{t('No restaurants have a table right now.')}</Text></View>
+      )}
+      {visible.length > 0 && (
+        <Text accessibilityRole="header" style={styles.section}>{when === 'tonight' ? t('Available tonight')
+          : when === 'tomorrow' ? t('Available tomorrow') : t('Available {date}', { date: day })}</Text>
+      )}
       {visible.map(restaurant => {
-        const available = availableTimes(restaurant, date, 2, now);
-        const featured = restaurant.featuredTimes.filter(time => available.includes(time));
-        const times = featured.length ? featured : available.slice(0, 3);
+        const times = restaurant.slots.filter(slot => slot.date === date).slice(0, 3).map(slot => slot.time);
         return (
           <View key={restaurant.id} style={styles.card}>
             <Pressable accessibilityRole="button" onPress={() => onOpen(restaurant)}
               style={({ pressed }) => [styles.row, styles.restaurantLink, pressed && styles.pressed]}>
               <View style={styles.grow}>
                 <Text style={styles.cardTitle}>{restaurant.name}</Text>
-                <Text style={styles.small}>{[...restaurant.tags.map(tag => t(tag)), restaurant.price].join(' · ')}</Text>
+                <Text style={styles.small}>{[...restaurant.tags.map(tag => t(tag)), restaurant.price].filter(Boolean).join(' · ')}</Text>
               </View>
               <Text style={styles.rating}>{restaurant.rating}</Text>
             </Pressable>
             <View style={styles.wrap}>
               {times.map(time => <Choice key={time} label={time} wide onPress={() => onReserve(restaurant, date, time)} />)}
-              {!times.length && <Text style={styles.small}>{t('No times available for this date.')}</Text>}
             </View>
           </View>
         );
@@ -110,8 +150,7 @@ export function RestaurantDetailScreen({ restaurant, favorite, onFavorite, onRes
     <AppScreen title={t('Restaurant details')}
       footer={<AuthButton label={t('Reserve a table')} onPress={onReserve} />}>
       <View style={styles.hero}>
-        <Image source={restaurantImages[restaurant.id]} accessibilityLabel={restaurant.name}
-          resizeMode="cover" style={styles.heroImage} />
+        <RestaurantImage restaurant={restaurant} style={styles.heroImage} />
         <View pointerEvents="box-none" style={styles.heroActions}>
           <HeaderButton action={back} />
           <HeaderButton accent action={{
@@ -130,23 +169,27 @@ export function RestaurantDetailScreen({ restaurant, favorite, onFavorite, onRes
           <Text style={styles.small}>{t('{count} reviews', { count: restaurant.reviews })}</Text>
           <AuthIcon name="chevronRight" size={14} />
         </Pressable>
-        <Text style={styles.small}>{[...restaurant.tags.map(tag => t(tag)), restaurant.price].join(' · ')}</Text>
-        <Text style={styles.body}>{t(restaurant.description)}</Text>
+        <Text style={styles.small}>{[...restaurant.tags.map(tag => t(tag)), restaurant.price].filter(Boolean).join(' · ')}</Text>
+        {!!restaurant.description && <Text style={styles.body}>{t(restaurant.description)}</Text>}
       </View>
-      <View style={styles.card}>
-        <Text style={styles.body}>{t('Location')} · {restaurant.address}</Text>
-        <Text style={styles.body}>{t('Hours')} · {restaurant.hours}</Text>
-      </View>
-      <View style={styles.stack}>
-        <Text accessibilityRole="header" style={styles.section}>{t('Popular dishes')}</Text>
-        <View style={styles.wrap}>
-          {restaurant.dishes.map(dish => (
-            <View key={dish} style={[styles.choice, styles.dish]}>
-              <Text style={[styles.choiceText, styles.dishName]}>{t(dish)}</Text>
-            </View>
-          ))}
+      {(!!restaurant.address || !!restaurant.hours) && (
+        <View style={styles.card}>
+          {!!restaurant.address && <Text style={styles.body}>{t('Location')} · {restaurant.address}</Text>}
+          {!!restaurant.hours && <Text style={styles.body}>{t('Hours')} · {restaurant.hours}</Text>}
         </View>
-      </View>
+      )}
+      {restaurant.dishes.length > 0 && (
+        <View style={styles.stack}>
+          <Text accessibilityRole="header" style={styles.section}>{t('Popular dishes')}</Text>
+          <View style={styles.wrap}>
+            {restaurant.dishes.map(dish => (
+              <View key={dish} style={[styles.choice, styles.dish]}>
+                <Text style={[styles.choiceText, styles.dishName]}>{t(dish)}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
     </AppScreen>
   );
 }
@@ -154,7 +197,18 @@ export function RestaurantDetailScreen({ restaurant, favorite, onFavorite, onRes
 export function RestaurantReviewsScreen({ restaurant, back }: { restaurant: Restaurant; back: HeaderAction }) {
   const styles = useStyles();
   const { t } = useTranslation();
-  const reviews = mockRestaurantReviews[restaurant.id] ?? [];
+  const { colors } = useTheme();
+  const [reviews, setReviews] = useState<Review[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    loadReviews(restaurant.id).then(
+      loaded => { if (active) setReviews(loaded); },
+      () => { if (active) setFailed(true); },
+    );
+    return () => { active = false; };
+  }, [restaurant.id]);
   return (
     <AppScreen title={t('Reviews')} left={back}>
       <View style={styles.stack}>
@@ -164,22 +218,28 @@ export function RestaurantReviewsScreen({ restaurant, back }: { restaurant: Rest
           <Text style={styles.small}>{t('{count} reviews', { count: restaurant.reviews })}</Text>
         </View>
       </View>
-      {reviews.length ? reviews.map(review => (
-        <View key={review.author} style={styles.card}>
+      {failed && <View style={styles.card}><Text accessibilityRole="alert" style={styles.body}>{t('Couldn’t load reviews. Try again later.')}</Text></View>}
+      {reviews === null && !failed && <ActivityIndicator accessibilityLabel={t('Loading reviews')} color={colors.ink} />}
+      {reviews !== null && (reviews.length ? reviews.map(review => (
+        <View key={review.id} style={styles.card}>
           <View style={styles.row}>
             <Text style={[styles.cardTitle, styles.grow]}>{review.author}</Text>
             <Text style={styles.rating}>{review.rating} / 5</Text>
           </View>
           <Text style={styles.body}>{t(review.comment)}</Text>
         </View>
-      )) : <View style={styles.card}><Text style={styles.body}>{t('No reviews yet.')}</Text></View>}
+      )) : <View style={styles.card}><Text style={styles.body}>{t('No reviews yet.')}</Text></View>)}
     </AppScreen>
   );
 }
 
-export function ReserveTableScreen({ restaurant, draft, onChange, onContinue, back }: {
+export function ReserveTableScreen({ restaurant, draft, times, timesError, onRetryTimes, onChange, onContinue, back }: {
   restaurant: Restaurant;
   draft: BookingDraft;
+  /** Bookable times for the chosen date and party size; null while they load. */
+  times: string[] | null;
+  timesError: string;
+  onRetryTimes: () => void;
   onChange: (changes: Partial<BookingDraft>) => void;
   onContinue: () => void;
   back: HeaderAction;
@@ -188,7 +248,8 @@ export function ReserveTableScreen({ restaurant, draft, onChange, onContinue, ba
   const { t, locale } = useTranslation();
   const { colors } = useTheme();
   const today = dateKey(new Date());
-  const available = availableTimes(restaurant, draft.date, draft.guests);
+  const available = times ?? [];
+  const ready = available.includes(draft.time) && (restaurant.seating.length === 0 || restaurant.seating.includes(draft.seating));
   const days = weekDays(draft.date);
   const previous = offsetDays(draft.date, -7);
   const next = offsetDays(draft.date, 7);
@@ -197,7 +258,7 @@ export function ReserveTableScreen({ restaurant, draft, onChange, onContinue, ba
 
   return (
     <AppScreen title={t('Reserve a table')} left={back}
-      footer={<AuthButton label={t('Continue')} disabled={!validReservation(restaurant, draft)} onPress={onContinue} />}>
+      footer={<AuthButton label={t('Continue')} disabled={!ready} onPress={onContinue} />}>
       <View style={[styles.card, styles.row]}><AuthIcon name="utensils" /><RestaurantLabel restaurant={restaurant} /></View>
       <View style={[styles.card, styles.row]}>
         <Text style={[styles.cardTitle, styles.grow]}>{t('Guests')}</Text>
@@ -206,8 +267,8 @@ export function ReserveTableScreen({ restaurant, draft, onChange, onContinue, ba
           <Text style={styles.choiceText}>−</Text>
         </Pressable>
         <Text accessibilityLiveRegion="polite" style={styles.cardTitle}>{draft.guests}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('Add guest')} disabled={draft.guests >= 8}
-          onPress={() => onChange({ guests: draft.guests + 1 })} style={[styles.stepper, styles.active, draft.guests >= 8 && styles.disabled]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Add guest')} disabled={draft.guests >= maxGuests}
+          onPress={() => onChange({ guests: draft.guests + 1 })} style={[styles.stepper, styles.active, draft.guests >= maxGuests && styles.disabled]}>
           <AuthIcon name="plus" size={16} tint={colors.onDark} />
         </Pressable>
       </View>
@@ -247,17 +308,26 @@ export function ReserveTableScreen({ restaurant, draft, onChange, onContinue, ba
         <Text accessibilityRole="header" style={styles.section}>{t('Time')}</Text>
         <View style={[styles.card, styles.wrap]}>
           {available.map(time => <Choice key={time} label={time} active={draft.time === time} wide onPress={() => onChange({ time })} />)}
-          {!available.length && <Text style={styles.small}>{t('No times available for this date.')}</Text>}
+          {times === null && !timesError && <ActivityIndicator accessibilityLabel={t('Loading times')} color={colors.ink} />}
+          {!!timesError && (
+            <View style={[styles.stack, styles.grow]}>
+              <Text accessibilityRole="alert" style={styles.error}>{t(timesError)}</Text>
+              <AuthButton label={t('Try again')} variant="outline" onPress={onRetryTimes} />
+            </View>
+          )}
+          {times !== null && !available.length && <Text style={styles.small}>{t('No times available for this date.')}</Text>}
         </View>
       </View>
-      <View style={styles.stack}>
-        <Text accessibilityRole="header" style={styles.section}>{t('Seating')}</Text>
-        <View style={styles.wrap}>
-          {restaurant.seating.map(seating => (
-            <Choice key={seating} label={t(seating)} active={draft.seating === seating} onPress={() => onChange({ seating })} />
-          ))}
+      {restaurant.seating.length > 0 && (
+        <View style={styles.stack}>
+          <Text accessibilityRole="header" style={styles.section}>{t('Seating')}</Text>
+          <View style={styles.wrap}>
+            {restaurant.seating.map(seating => (
+              <Choice key={seating} label={t(seating)} active={draft.seating === seating} onPress={() => onChange({ seating })} />
+            ))}
+          </View>
         </View>
-      </View>
+      )}
     </AppScreen>
   );
 }
@@ -269,12 +339,12 @@ function BookingSummary({ restaurant, draft }: { restaurant: Restaurant; draft: 
     ['Date', formatDate(draft.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }, locale)],
     ['Time', draft.time],
     ['Guests', draft.guests.toLocaleString(locale)],
-    ['Seating', t(draft.seating)],
+    ...(draft.seating ? [['Seating', t(draft.seating)]] : []),
   ];
   return (
     <View style={styles.card}>
       <View style={styles.row}>
-        <Image source={restaurantImages[restaurant.id]} accessible={false} style={styles.thumbnail} />
+        <RestaurantImage restaurant={restaurant} style={styles.thumbnail} />
         <RestaurantLabel restaurant={restaurant} />
       </View>
       <View style={styles.facts}>
@@ -319,9 +389,10 @@ export function ConfirmBookingScreen({ restaurant, draft, saving, error, onChang
   );
 }
 
-export function TableReservedScreen({ restaurant, draft, onSchedule, onDining, back }: {
+export function TableReservedScreen({ restaurant, draft, confirmationId, onSchedule, onDining, back }: {
   restaurant: Restaurant;
   draft: BookingDraft;
+  confirmationId: string;
   onSchedule: () => void;
   onDining: () => void;
   back: HeaderAction;
@@ -338,7 +409,7 @@ export function TableReservedScreen({ restaurant, draft, onSchedule, onDining, b
     }>
       <View style={styles.success}>
         <View style={styles.successIcon}><AuthIcon name="check" size={36} tint={colors.onDark} /></View>
-        <Text style={styles.centered}>{t('This demo booking was saved on this device.')}</Text>
+        <Text style={styles.centered}>{t('Your table is booked. Confirmation {id}.', { id: confirmationId })}</Text>
       </View>
       <BookingSummary restaurant={restaurant} draft={draft} />
       {draft.addToSchedule && <View style={styles.card}><Text style={styles.body}>{t('Added to your schedule.')}</Text></View>}
@@ -371,6 +442,7 @@ const useStyles = themedStyles((colors, typography) => StyleSheet.create({
   disabled: { opacity: 0.45 },
   hero: { width: '100%', aspectRatio: 1.65, borderRadius: 22, overflow: 'hidden', backgroundColor: colors.peach },
   heroImage: { width: '100%', height: '100%' },
+  imageFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.peach },
   heroActions: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between' },
   stepper: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   month: { flex: 1, textAlign: 'center' },

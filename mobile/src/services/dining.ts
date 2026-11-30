@@ -1,58 +1,53 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { dateFromKey, dateKey, isValidDate } from './scheduleDates';
-import { saveEvents } from './scheduleStorage';
-import type { ScheduleEvent } from '../types/schedule';
+import { api, apiUrl } from './api';
+import { clock } from './events';
+import { dateKey } from './scheduleDates';
 
-export const restaurants = [
-  {
-    id: 'cantina-197',
-    name: 'Cantina 197',
-    tags: ['Portuguese', 'Riverside'],
-    area: 'Alfama',
-    price: '€€€',
-    rating: '4.6',
-    reviews: '1.2k',
-    description: 'Slow-cooked Portuguese classics on a riverside terrace, a short walk from Alfama’s old streets.',
-    address: 'Rua dos Remédios 197, Alfama',
-    hours: '12:00–23:00',
-    dishes: ['Bacalhau', 'Octopus', 'Pastéis'],
-    seating: ['Riverside', 'Indoor', 'Bar'],
-    times: ['18:30', '19:00', '19:45', '20:00', '21:00', '21:30'],
-    featuredTimes: ['19:00', '20:00', '21:30'],
-  },
-  {
-    id: 'taberna-da-rua',
-    name: 'Taberna da Rua',
-    tags: ['Portuguese', 'Seafood'],
-    area: 'Alfama',
-    price: '€€',
-    rating: '4.8',
-    reviews: '840',
-    description: 'A neighborhood tavern serving seafood, grilled fish and small plates in the heart of Alfama.',
-    address: 'Rua de São Miguel 42, Alfama',
-    hours: '12:00–22:30',
-    dishes: ['Grilled sardines', 'Clams', 'Seafood rice'],
-    seating: ['Indoor', 'Terrace', 'Bar'],
-    times: ['18:00', '18:30', '19:15', '19:45', '20:30', '21:00'],
-    featuredTimes: ['18:30', '19:45', '21:00'],
-  },
-];
+type ApiSlot = { id: string; date: string; bookable: boolean };
+type ApiRestaurant = {
+  id: string;
+  name: string;
+  description: string | null;
+  address: string | null;
+  neighborhood: string | null;
+  city: string | null;
+  cuisine: string | null;
+  tags: string[];
+  popularDishes: string[];
+  seatingOptions: string[];
+  priceRange: number | null;
+  rating: number | null;
+  reviewCount: number;
+  imageUrl: string | null;
+  opensAt: string | null;
+  closesAt: string | null;
+  timeSlots?: ApiSlot[];
+};
+type ApiReview = { id: string; authorName: string; rating: number; text: string };
 
-export type Restaurant = typeof restaurants[number];
+/** A bookable time, in the device's time zone. */
+export type Slot = { id: string; date: string; time: string };
 
-export const mockRestaurantReviews: Partial<Record<string, { author: string; rating: number; comment: string }[]>> = {
-  'cantina-197': [
-    { author: 'Mariana R.', rating: 5, comment: 'The octopus was tender, and the riverside terrace was lovely at sunset.' },
-    { author: 'Tomás L.', rating: 4, comment: 'The bacalhau was excellent. Save room for the pastéis.' },
-  ],
-  'taberna-da-rua': [
-    { author: 'Inês M.', rating: 5, comment: 'We shared the seafood rice and grilled sardines. Both were excellent.' },
-    { author: 'Rui S.', rating: 5, comment: 'A cozy spot with friendly service. The clams were our favorite.' },
-  ],
+export type Restaurant = {
+  id: string;
+  name: string;
+  tags: string[];
+  area: string;
+  price: string;
+  rating: string;
+  reviews: string;
+  description: string;
+  address: string;
+  hours: string;
+  dishes: string[];
+  seating: string[];
+  imageUrl?: string;
+  /** Upcoming slots with room for the searched party size. */
+  slots: Slot[];
 };
 
+export type Review = { id: string; author: string; rating: number; comment: string };
+
 export type BookingDraft = {
-  id: string;
   date: string;
   guests: number;
   time: string;
@@ -63,57 +58,80 @@ export type BookingDraft = {
   addToSchedule: boolean;
 };
 
-export function availableTimes(restaurant: Restaurant, date: string, guests: number, now = new Date()) {
-  const today = dateKey(now);
-  if (!isValidDate(date) || date < today || guests < 1 || guests > 8) return [];
+export const maxGuests = 8;
 
-  const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  const weekday = dateFromKey(date).getDay();
-  return restaurant.times.filter((time, index) =>
-    (date !== today || time > currentTime)
-    && (date === today || index !== weekday % restaurant.times.length)
-    && (guests <= 4 || index % 2 === 1),
-  );
+function toSlot(slot: ApiSlot): Slot {
+  const start = new Date(slot.date);
+  return { id: slot.id, date: dateKey(start), time: clock(start) };
 }
 
-export function validReservation(restaurant: Restaurant, draft: BookingDraft) {
-  return restaurant.seating.includes(draft.seating)
-    && availableTimes(restaurant, draft.date, draft.guests).includes(draft.time);
+function toRestaurant(restaurant: ApiRestaurant): Restaurant {
+  const count = restaurant.reviewCount;
+  const image = restaurant.imageUrl;
+  return {
+    id: restaurant.id,
+    name: restaurant.name,
+    tags: [...new Set([restaurant.cuisine, ...restaurant.tags].filter((tag): tag is string => !!tag))],
+    area: restaurant.neighborhood ?? restaurant.city ?? '',
+    price: '฿'.repeat(restaurant.priceRange ?? 0),
+    rating: restaurant.rating === null ? '–' : restaurant.rating.toFixed(1),
+    reviews: count >= 1000 ? `${(count / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(count),
+    description: restaurant.description ?? '',
+    address: [restaurant.address, restaurant.neighborhood].filter(Boolean).join(', '),
+    hours: restaurant.opensAt && restaurant.closesAt ? `${restaurant.opensAt}–${restaurant.closesAt}` : '',
+    dishes: restaurant.popularDishes,
+    seating: restaurant.seatingOptions,
+    imageUrl: image ? (image.startsWith('/') ? `${apiUrl}${image}` : image) : undefined,
+    slots: (restaurant.timeSlots ?? []).filter(slot => slot.bookable).map(toSlot),
+  };
+}
+
+/** Restaurants that still have a table for `guests`, best rated first. */
+export async function searchRestaurants(guests: number) {
+  const { restaurants } = await api<{ restaurants: ApiRestaurant[] }>('/restaurants', { query: { partySize: guests } });
+  return restaurants.map(toRestaurant);
+}
+
+/** Times that can still be booked at a restaurant on one day. */
+export async function loadSlots(restaurantId: string, date: string, guests: number) {
+  const { slots } = await api<{ slots: ApiSlot[] }>(`/restaurants/${restaurantId}/slots`, { query: { date, partySize: guests } });
+  // The server picks the day in its own time zone, so keep only this device's day.
+  return slots.filter(slot => slot.bookable).map(toSlot).filter(slot => slot.date === date);
+}
+
+export async function loadReviews(restaurantId: string): Promise<Review[]> {
+  const { reviews } = await api<{ reviews: ApiReview[] }>(`/restaurants/${restaurantId}/reviews`, { query: { limit: 20 } });
+  return reviews.map(review => ({ id: review.id, author: review.authorName, rating: review.rating, comment: review.text }));
 }
 
 export function validBookingContact(draft: BookingDraft) {
   return !!draft.name.trim()
-    && /^\+?[\d\s().-]+$/.test(draft.phone.trim())
+    && /^\+?[\d\s().-]{6,20}$/.test(draft.phone.trim())
     && draft.phone.replace(/\D/g, '').length >= 7;
 }
 
-export async function saveDemoBooking(
-  restaurant: Restaurant,
-  draft: BookingDraft,
-  events: ScheduleEvent[] | null,
-): Promise<ScheduleEvent[] | null> {
-  if (draft.addToSchedule && !events) throw new Error('Schedule is unavailable');
+export class SoldOutError extends Error {
+  constructor() {
+    super('That time was just taken. Choose another time.');
+    Object.setPrototypeOf(this, SoldOutError.prototype);
+  }
+}
 
-  const eventId = `reservation-${draft.id}`;
-  const nextEvents = draft.addToSchedule && events && !events.some(event => event.id === eventId)
-    ? [...events, {
-        id: eventId,
-        title: restaurant.name,
-        date: draft.date,
-        startTime: draft.time,
-        endTime: `${String(Number(draft.time.slice(0, 2)) + 1).padStart(2, '0')}${draft.time.slice(2)}`,
-        location: restaurant.address,
-      }]
-    : events;
-
-  // Retrying the same draft overwrites its local record and reuses its event ID.
-  await AsyncStorage.setItem(`chronos.dining.booking.v1.${draft.id}`, JSON.stringify({
-    ...draft,
-    name: draft.name.trim(),
-    phone: draft.phone.trim(),
-    request: draft.request.trim(),
-    restaurantId: restaurant.id,
-  }));
-  if (nextEvents && nextEvents !== events) await saveEvents(nextEvents);
-  return nextEvents;
+/** Books the table and returns the confirmation ID. Throws SoldOutError when the seats are gone. */
+export async function bookTable(restaurantId: string, slot: Slot, draft: BookingDraft) {
+  const result = await api<{ soldOut?: boolean; booking?: { confirmationId: string } }>(`/restaurants/${restaurantId}/bookings`, {
+    method: 'POST',
+    body: {
+      timeSlotId: slot.id,
+      partySize: draft.guests,
+      guestName: draft.name.trim(),
+      guestPhone: draft.phone.trim(),
+      specialRequest: draft.request.trim() || undefined,
+      seating: draft.seating || undefined,
+      addToSchedule: draft.addToSchedule,
+    },
+  });
+  // The API reports a sold-out slot with HTTP 200, so check the body.
+  if (result.soldOut || !result.booking) throw new SoldOutError();
+  return result.booking.confirmationId;
 }

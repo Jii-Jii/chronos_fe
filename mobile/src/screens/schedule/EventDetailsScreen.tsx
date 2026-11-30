@@ -1,7 +1,9 @@
 import { themedStyles, useTheme, useTranslation } from '../../providers/AppPreferences';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AuthButton } from '../../components/auth/AuthButton';
 import { AppScreen } from '../../components/main/AppScreen';
+import { confirmAction } from '../../services/confirm';
+import { bookingOnDelete } from '../../services/events';
 import { formatDate } from '../../services/scheduleDates';
 import type { ScheduleEvent } from '../../types/schedule';
 
@@ -16,11 +18,24 @@ export function EventDetailsScreen({ event, deleting, deleteError, onBack, onEdi
   const { t, locale } = useTranslation();
   const styles = useStyles();
   const { typography } = useTheme();
+  // Deleting an event with an upcoming booking cancels the booking, which is blocked in the last hour before it.
+  const effect = bookingOnDelete(event);
+  const booked = effect !== 'none';
+  const locked = effect === 'closed';
   function confirmDelete() {
-    Alert.alert(t('Delete event?'), t('“{title}” will be removed from your schedule.', { title: event.title }), [
-      { text: t('Cancel'), style: 'cancel' },
-      { text: t('Delete'), style: 'destructive', onPress: onDelete },
-    ], { cancelable: true });
+    confirmAction(booked ? {
+      title: t('Delete event and cancel booking?'),
+      message: t('If you delete this event, your booking will be canceled too. Are you sure you want to delete it?'),
+      cancelLabel: t('Keep'),
+      confirmLabel: t('Delete and cancel booking'),
+      onConfirm: onDelete,
+    } : {
+      title: t('Delete event?'),
+      message: t('“{title}” will be removed from your schedule.', { title: event.title }),
+      cancelLabel: t('Cancel'),
+      confirmLabel: t('Delete'),
+      onConfirm: onDelete,
+    });
   }
 
   return (
@@ -34,9 +49,11 @@ export function EventDetailsScreen({ event, deleting, deleteError, onBack, onEdi
       </View>
       {!!deleteError && <Text accessibilityRole="alert" style={styles.error}>{t(deleteError)}</Text>}
       <AuthButton label={t("Edit event")} onPress={onEdit} disabled={deleting} />
-      <Pressable accessibilityRole="button" disabled={deleting} onPress={confirmDelete} style={styles.delete}>
-        <Text style={styles.deleteText}>{t(deleting ? 'Deleting…' : 'Delete event')}</Text>
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: deleting || locked }} disabled={deleting || locked}
+        onPress={confirmDelete} style={[styles.delete, locked && styles.locked]}>
+        <Text style={styles.deleteText}>{t(deleting ? 'Deleting…' : booked ? 'Delete event and cancel booking' : 'Delete event')}</Text>
       </Pressable>
+      {locked && <Text style={styles.lockedNote}>{t('This booking can’t be cancelled within 1 hour of the reservation time.')}</Text>}
     </AppScreen>
   );
 }
@@ -59,5 +76,7 @@ const useStyles = themedStyles((colors, typography) => StyleSheet.create({
   detail: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 12, gap: 4 },
   error: { ...typography.small, color: colors.error },
   delete: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
-  deleteText: { color: colors.error, fontSize: 16, fontWeight: '600' },
+  deleteText: { color: colors.error, fontSize: 16, fontWeight: '600', textAlign: 'center' },
+  locked: { opacity: 0.45 },
+  lockedNote: { ...typography.small, textAlign: 'center' },
 }));

@@ -4,7 +4,6 @@ import { Keyboard, View } from 'react-native';
 import { AuthButton } from '../../components/auth/AuthButton';
 import { AuthInput } from '../../components/auth/AuthInput';
 import { AuthCheckbox, AuthLayout, AuthLink, AuthMessage, Heading, authStyles } from '../../components/auth/AuthLayout';
-import { GoogleButton } from '../../components/auth/GoogleButton';
 import { PasswordInput } from '../../components/auth/PasswordInput';
 import { authError, authService } from '../../services/authService';
 import type { AuthNavigation } from '../../types/auth';
@@ -17,15 +16,20 @@ export function CreateAccountScreen({ navigation }: { navigation: AuthNavigation
   const [password, setPassword] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  function submit() {
+  async function submit() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
     try {
-      const address = authService.createAccount(name, email, password, agreed);
+      const firstName = await authService.createAccount(name, email, password, agreed);
       Keyboard.dismiss();
-      setError('');
-      navigation.push({ name: 'VerifyEmail', email: address });
+      navigation.reset({ name: 'AllSet', firstName });
     } catch (reason) {
       setError(authError(reason));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -46,10 +50,9 @@ export function CreateAccountScreen({ navigation }: { navigation: AuthNavigation
             placeholder="••••••••••" placeholderTextColor={colors.placeholder} hidePlaceholderOnFocus autoComplete="new-password" />
           <AuthMessage>{t("At least 8 characters, with a number.")}</AuthMessage>
         </View>
-        <AuthCheckbox checked={agreed} onChange={setAgreed}>{t("I agree to the Terms of Service and Privacy Policy")}</AuthCheckbox>
+        <AuthCheckbox checked={agreed} onChange={setAgreed} disabled={busy}>{t("I agree to the Terms of Service and Privacy Policy")}</AuthCheckbox>
         {error !== '' && <AuthMessage error>{error}</AuthMessage>}
-        <AuthButton label={t("Create account")} onPress={submit} />
-        <GoogleButton onPress={() => navigation.reset({ name: 'AllSet', firstName: authService.continueWithGoogle() })} />
+        <AuthButton label={t(busy ? 'Creating account…' : 'Create account')} onPress={submit} disabled={busy} />
       </View>
     </AuthLayout>
   );

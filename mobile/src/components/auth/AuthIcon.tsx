@@ -1,5 +1,6 @@
 import { useTheme } from '../../providers/AppPreferences';
-import { Image, type ImageSourcePropType } from 'react-native';
+import { Image, Platform, View, type ImageSourcePropType, type ViewStyle } from 'react-native';
+import { Asset } from 'expo-asset';
 
 const icons = {
   back: require('../../../assets/icons/back.png'),
@@ -32,7 +33,19 @@ export function AuthIcon({ name, size = 22, tint }: {
   tint?: string;
 }) {
   const { colors } = useTheme();
-  return <Image source={icons[name]} accessible={false} style={{ width: size, height: size, tintColor: tint ?? colors.ink }} />;
+  const color = tint ?? colors.ink;
+  const uri = Platform.OS === 'web' ? Asset.fromModule(icons[name]).uri : undefined;
+  if (uri) {
+    // In a browser the image tint is an SVG filter, which Safari fails to draw (the icon disappears).
+    // A CSS mask filled with the colour works in every browser.
+    const mask = `url("${uri}")`;
+    const webMask = {
+      maskImage: mask, maskSize: 'contain', maskRepeat: 'no-repeat', maskPosition: 'center',
+      WebkitMaskImage: mask, WebkitMaskSize: 'contain', WebkitMaskRepeat: 'no-repeat', WebkitMaskPosition: 'center',
+    } as ViewStyle;
+    return <View accessible={false} style={[{ width: size, height: size, backgroundColor: color }, webMask]} />;
+  }
+  return <Image source={icons[name]} accessible={false} style={{ width: size, height: size, tintColor: color }} />;
 }
 
 export function BrandIcon({ size, source = require('../../../assets/images/chronos-icon.png') }: {

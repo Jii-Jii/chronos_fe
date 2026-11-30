@@ -1,28 +1,62 @@
-import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Keyboard, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler, Keyboard, Linking, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { AllSetScreen } from '../screens/auth/AllSetScreen';
 import { CreateAccountScreen } from '../screens/auth/CreateAccountScreen';
 import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
 import { ResetLinkSentScreen } from '../screens/auth/ResetLinkSentScreen';
+import { ResetPasswordScreen } from '../screens/auth/ResetPasswordScreen';
 import { SignInScreen } from '../screens/auth/SignInScreen';
 import { SplashScreen } from '../screens/auth/SplashScreen';
-import { VerifyEmailScreen } from '../screens/auth/VerifyEmailScreen';
 import { WelcomeScreen } from '../screens/auth/WelcomeScreen';
 import { authService } from '../services/authService';
 import { usePreferences } from '../providers/AppPreferences';
-import type { AuthNavigation, AuthRoute } from '../types/auth';
+import type { AuthNavigation, AuthProfile, AuthRoute } from '../types/auth';
 import { MainNavigator } from './MainNavigator';
+
+// The reset email links to <scheme>://reset-password?token=… (chronos:// in a build,
+// exp://…/--/reset-password in Expo Go).
+function resetToken(url: string | null | undefined) {
+  if (!url || !/reset-password(?:[/?#]|$)/.test(url)) return null;
+  const token = /[?&]token=([^&#]+)/.exec(url)?.[1];
+  return token ? decodeURIComponent(token) : null;
+}
 
 export function AuthNavigator() {
   const { preferences } = usePreferences();
   const [stack, setStack] = useState<AuthRoute[]>([{ name: 'Splash' }]);
   const current = stack[stack.length - 1].name;
+  const restoring = useRef<Promise<AuthProfile | null> | null>(null);
+  const pendingReset = useRef<string | null>(null);
 
-  const showWelcome = useCallback(() => setStack([{ name: 'Welcome' }]), []);
+  const openReset = useCallback((token: string) => {
+    Keyboard.dismiss();
+    setStack([{ name: 'Welcome' }, { name: 'SignIn' }, { name: 'ResetPassword', token }]);
+  }, []);
+
+  // Restore the saved session while the splash screen is showing.
+  if (restoring.current === null) restoring.current = authService.restoreSession();
+  const leaveSplash = useCallback(async () => {
+    const profile = await restoring.current;
+    if (pendingReset.current) openReset(pendingReset.current);
+    else setStack([{ name: profile ? 'Main' : 'Welcome' }]);
+  }, [openReset]);
+
+  useEffect(() => {
+    void Linking.getInitialURL().then(url => { pendingReset.current = resetToken(url); }).catch(() => undefined);
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      const token = resetToken(url);
+      if (token) openReset(token);
+    });
+    return () => subscription.remove();
+  }, [openReset]);
+
+  // The server stopped accepting the token (expired after 7 days, or signed out everywhere).
+  useEffect(() => authService.onSessionExpired(() => setStack([{ name: 'Welcome' }, { name: 'SignIn' }])), []);
+
   function signOut() {
     authService.signOut();
-    showWelcome();
+    setStack([{ name: 'Welcome' }]);
   }
   const back = useCallback(() => {
     Keyboard.dismiss();
@@ -60,13 +94,13 @@ export function AuthNavigator() {
 
   function screen(route: AuthRoute) {
     switch (route.name) {
-      case 'Splash': return <SplashScreen onReady={showWelcome} />;
+      case 'Splash': return <SplashScreen onReady={leaveSplash} />;
       case 'Welcome': return <WelcomeScreen navigation={navigation} />;
       case 'SignIn': return <SignInScreen navigation={navigation} />;
       case 'CreateAccount': return <CreateAccountScreen navigation={navigation} />;
-      case 'VerifyEmail': return <VerifyEmailScreen email={route.email} navigation={navigation} />;
       case 'ForgotPassword': return <ForgotPasswordScreen initialEmail={route.email} navigation={navigation} />;
       case 'ResetLinkSent': return <ResetLinkSentScreen email={route.email} navigation={navigation} />;
+      case 'ResetPassword': return <ResetPasswordScreen token={route.token} navigation={navigation} />;
       case 'AllSet': return <AllSetScreen firstName={route.firstName} navigation={navigation} />;
       case 'Main': return <MainNavigator profile={authService.getSession()} onSignOut={signOut} />;
     }

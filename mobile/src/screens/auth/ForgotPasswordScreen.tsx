@@ -11,22 +11,27 @@ export function ForgotPasswordScreen({ initialEmail, navigation }: { initialEmai
   const { t } = useTranslation();
   const [email, setEmail] = useState(initialEmail);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  function submit() {
+  async function submit() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
     try {
-      const address = authService.requestPasswordReset(email);
+      const address = await authService.requestPasswordReset(email);
       Keyboard.dismiss();
-      setError('');
       navigation.push({ name: 'ResetLinkSent', email: address });
     } catch (reason) {
       setError(authError(reason));
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
     <AuthLayout onBack={navigation.back} footer={
       <>
-        <AuthButton label={t("Send reset link")} onPress={submit} />
+        <AuthButton label={t(busy ? 'Sending…' : 'Send reset link')} onPress={submit} disabled={busy} />
         <AuthLink before={t("Remembered it?")} label={t("Back to sign in")} onPress={navigation.toSignIn} />
       </>
     }>

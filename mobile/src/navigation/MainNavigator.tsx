@@ -33,18 +33,25 @@ import { EventFormScreen } from '../screens/schedule/EventFormScreen';
 import { ScheduleScreen } from '../screens/schedule/ScheduleScreen';
 import { EditProfileScreen } from '../screens/settings/EditProfileScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
-import { authService } from '../services/authService';
+import { errorMessage } from '../services/api';
+import { authService, avatarImage } from '../services/authService';
 import {
-  availableTimes,
-  saveDemoBooking,
+  SoldOutError,
+  bookTable,
+  loadSlots,
   validBookingContact,
-  validReservation,
   type BookingDraft,
   type Restaurant,
+  type Slot,
 } from '../services/dining';
-import { photoUri } from '../services/profilePhotos';
+import {
+  bookingOnDelete,
+  createEvent,
+  deleteEvent,
+  loadSchedule,
+  updateEvent,
+} from '../services/events';
 import { dateKey } from '../services/scheduleDates';
-import { loadEvents, saveEvents } from '../services/scheduleStorage';
 import type { AuthProfile } from '../types/auth';
 import type { EventDraft, ScheduleEvent } from '../types/schedule';
 
@@ -54,10 +61,17 @@ type DiningRoute =
   | { name: 'detail'; restaurant: Restaurant }
   | { name: 'reviews'; restaurant: Restaurant }
   | {
-      name: 'reserve' | 'confirm' | 'reserved';
+      name: 'reserve' | 'confirm';
       restaurant: Restaurant;
       draft: BookingDraft;
       from: 'dining' | 'detail';
+    }
+  | {
+      name: 'reserved';
+      restaurant: Restaurant;
+      draft: BookingDraft;
+      from: 'dining' | 'detail';
+      confirmationId: string;
     };
 type ScheduleView = 'agenda' | 'calendar';
 type ScheduleRoute =
@@ -150,11 +164,14 @@ export function MainNavigator({
   const [dining, setDining] = useState<DiningRoute>({ name: 'dining' });
   const [bookingError, setBookingError] = useState('');
   const [favorites, setFavorites] = useState<string[]>([]);
+  // Bookable times for the restaurant, date and party size being reserved.
+  const [slots, setSlots] = useState<{ key: string; items: Slot[] | null; error: string }>({ key: '', items: null, error: '' });
+  const [slotsAttempt, setSlotsAttempt] = useState(0);
   const writeInProgress = useRef(false);
 
   useEffect(() => {
     let active = true;
-    loadEvents().then(
+    loadSchedule().then(
       saved => {
         if (active) setEvents(saved);
       },
@@ -220,11 +237,52 @@ export function MainNavigator({
       ? events?.find(item => item.id === route.eventId)
       : undefined;
 
-  async function persist(
-    next: ScheduleEvent[],
-    date: string,
-    nextRoute: ScheduleRoute,
-    error: string,
+  const slotsKey =
+    dining.name === 'reserve' || dining.name === 'confirm'
+      ? `${dining.restaurant.id}|${dining.draft.date}|${dining.draft.guests}`
+      : '';
+  const currentSlots = slots.key === slotsKey ? slots : { key: slotsKey, items: null, error: '' };
+
+  useEffect(() => {
+    if (!slotsKey) return;
+    const [restaurantId, date, guests] = slotsKey.split('|');
+    let active = true;
+    loadSlots(restaurantId, date, Number(guests)).then(
+      items => {
+        if (!active) return;
+        setSlots({ key: slotsKey, items, error: '' });
+        // A time picked earlier may be gone for this date or party size.
+        setDining(current =>
+          (current.name === 'reserve' || current.name === 'confirm') &&
+          current.draft.time &&
+          !items.some(slot => slot.time === current.draft.time)
+            ? { ...current, name: 'reserve', draft: { ...current.draft, time: '' } }
+            : current,
+        );
+      },
+      reason => {
+        if (active) setSlots({ key: slotsKey, items: null, error: errorMessage(reason) });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [slotsKey, slotsAttempt]);
+
+  function reloadSlots() {
+    setSlots({ key: '', items: null, error: '' });
+    setSlotsAttempt(attempt => attempt + 1);
+  }
+
+  async function refreshSchedule() {
+    setEvents(await loadSchedule());
+    setLoadFailed(false);
+  }
+
+  // Runs one change against the API, then shows the result.
+  async function commit(
+    action: () => Promise<{ events: ScheduleEvent[]; date: string; route: ScheduleRoute }>,
+    fallback: string,
   ) {
     if (writeInProgress.current) return;
     writeInProgress.current = true;
@@ -232,12 +290,12 @@ export function MainNavigator({
     setSaveError('');
     Keyboard.dismiss();
     try {
-      await saveEvents(next);
-      setEvents(next);
-      setSelected(date);
-      setRoute(nextRoute);
-    } catch {
-      setSaveError(error);
+      const result = await action();
+      setEvents(result.events);
+      setSelected(result.date);
+      setRoute(result.route);
+    } catch (reason) {
+      setSaveError(errorMessage(reason, fallback));
     } finally {
       writeInProgress.current = false;
       setSaving(false);
@@ -246,33 +304,33 @@ export function MainNavigator({
 
   function saveDraft(draft: EventDraft) {
     if (!events || (route.name !== 'add' && route.name !== 'edit')) return;
-    const updated = {
-      ...draft,
-      id:
-        event?.id ??
-        `event-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-    };
-    const next = event
-      ? events.map(item => (item.id === event.id ? updated : item))
-      : [...events, updated];
-    persist(
-      next,
-      updated.date,
-      event
-        ? { name: 'details', eventId: event.id, from: route.from }
-        : { name: route.from },
-      'Couldn’t save this event. Try again.',
-    );
+    const { from } = route;
+    commit(async () => {
+      if (!event) {
+        const created = await createEvent(draft);
+        return { events: [...events, created], date: created.date, route: { name: from } };
+      }
+      const updated = await updateEvent(event, draft);
+      return {
+        events: events.map(item => (item.id === event.id ? updated : item)),
+        date: updated.date,
+        route: { name: 'details', eventId: event.id, from },
+      };
+    }, 'Couldn’t save this event. Try again.');
   }
 
-  function deleteEvent() {
+  function removeEvent() {
     if (!events || !event || route.name !== 'details') return;
-    persist(
-      events.filter(item => item.id !== event.id),
-      event.date,
-      { name: route.from },
-      'Couldn’t delete this event. Try again.',
-    );
+    // Deleting a booked event cancels the booking, which is not allowed within 1 hour of the reservation.
+    if (bookingOnDelete(event) === 'closed') {
+      setSaveError('This booking can’t be cancelled within 1 hour of the reservation time.');
+      return;
+    }
+    const { from } = route;
+    commit(async () => {
+      await deleteEvent(event);
+      return { events: events.filter(item => item.id !== event.id), date: event.date, route: { name: from } };
+    }, 'Couldn’t delete this event. Try again.');
   }
 
   function navigate(next: Tab) {
@@ -281,10 +339,10 @@ export function MainNavigator({
     setMenuOpen(false);
   }
 
-  async function saveProfile(name: string, email: string, photo?: string) {
+  async function saveProfile(name: string, email: string, photo?: string, currentPassword?: string) {
     writeInProgress.current = true;
     try {
-      const updated = await authService.updateProfile(name, email, photo);
+      const updated = await authService.updateProfile(name, email, photo, currentPassword);
       Keyboard.dismiss();
       setProfile(updated);
       setDining(current =>
@@ -332,15 +390,14 @@ export function MainNavigator({
       restaurant,
       from,
       draft: {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
         date,
         guests: 2,
-        time: availableTimes(restaurant, date, 2).includes(time) ? time : '',
-        seating: restaurant.seating[0],
+        time,
+        seating: restaurant.seating[0] ?? '',
         name: profile?.name ?? '',
         phone: '',
         request: '',
-        addToSchedule: false,
+        addToSchedule: true,
       },
     });
   }
@@ -352,11 +409,8 @@ export function MainNavigator({
       if (current.name !== 'reserve' && current.name !== 'confirm')
         return current;
       const draft = { ...current.draft, ...changes };
-      if (
-        !availableTimes(current.restaurant, draft.date, draft.guests).includes(
-          draft.time,
-        )
-      )
+      // Times depend on the date and party size, so the time has to be picked again.
+      if (draft.date !== current.draft.date || draft.guests !== current.draft.guests)
         draft.time = '';
       return { ...current, draft };
     });
@@ -370,7 +424,8 @@ export function MainNavigator({
     )
       return;
     const { restaurant, draft } = dining;
-    if (!validReservation(restaurant, draft)) {
+    const slot = currentSlots.items?.find(item => item.time === draft.time);
+    if (!slot) {
       setBookingError(
         'That time is unavailable. Go back and choose another time.',
       );
@@ -382,24 +437,13 @@ export function MainNavigator({
     setBookingError('');
     Keyboard.dismiss();
     try {
-      const currentEvents =
-        draft.addToSchedule && loadFailed ? await loadEvents() : events;
-      if (draft.addToSchedule && !currentEvents) {
-        setBookingError('Schedule is still loading. Try again.');
-        return;
-      }
-      const nextEvents = await saveDemoBooking(
-        restaurant,
-        draft,
-        currentEvents,
-      );
-      if (draft.addToSchedule) {
-        setEvents(nextEvents);
-        setLoadFailed(false);
-      }
-      setDining({ ...dining, name: 'reserved' });
-    } catch {
-      setBookingError('Couldn’t save this demo booking. Try again.');
+      const confirmationId = await bookTable(restaurant.id, slot, draft);
+      // The server adds the calendar event; a failed refresh must not hide the booking.
+      if (draft.addToSchedule) await refreshSchedule().catch(() => undefined);
+      setDining({ ...dining, name: 'reserved', confirmationId });
+    } catch (reason) {
+      setBookingError(errorMessage(reason, 'Couldn’t book this table. Try again.'));
+      if (reason instanceof SoldOutError) reloadSlots();
     } finally {
       writeInProgress.current = false;
       setSaving(false);
@@ -446,12 +490,12 @@ export function MainNavigator({
         <ReserveTableScreen
           restaurant={restaurant}
           draft={draft}
+          times={currentSlots.items?.map(slot => slot.time) ?? null}
+          timesError={currentSlots.error}
+          onRetryTimes={reloadSlots}
           back={backAction}
           onChange={changeBooking}
-          onContinue={() => {
-            if (validReservation(restaurant, draft))
-              setDining({ ...dining, name: 'confirm' });
-          }}
+          onContinue={() => setDining({ ...dining, name: 'confirm' })}
         />
       );
     }
@@ -468,10 +512,12 @@ export function MainNavigator({
         />
       );
     }
+    if (dining.name !== 'reserved') return null;
     return (
       <TableReservedScreen
         restaurant={restaurant}
         draft={draft}
+        confirmationId={dining.confirmationId}
         back={backAction}
         onDining={() => setDining({ name: 'dining' })}
         onSchedule={() => {
@@ -530,7 +576,7 @@ export function MainNavigator({
           deleting={saving}
           deleteError={saveError}
           onBack={back}
-          onDelete={deleteEvent}
+          onDelete={removeEvent}
           onEdit={() => {
             setSaveError('');
             setRoute({ ...route, name: 'edit' });
@@ -579,7 +625,7 @@ export function MainNavigator({
       <HeaderProfileContext.Provider
         value={{
           name: profile?.name ?? '',
-          uri: profile?.photo ? photoUri(profile.photo) : undefined,
+          image: avatarImage(profile),
           onPress: editingProfile || saving ? undefined : openProfile,
         }}
       >
