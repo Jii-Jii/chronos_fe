@@ -55,5 +55,7 @@ const useStyles = themedStyles((colors) => StyleSheet.create({
   field: { gap: 8 },
   box: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   focused: { borderColor: colors.focus, borderWidth: 2, paddingHorizontal: 15 },
-  input: { flex: 1, minHeight: 54, paddingVertical: 8, color: colors.ink, fontSize: 16 },
+  // The box already shows focus with its border, so hide the browser's own outline around the input.
+  // ('none' is a browser-only value that React Native's types don't list.)
+  input: { flex: 1, minHeight: 54, paddingVertical: 8, color: colors.ink, fontSize: 16, outlineWidth: 0, ...({ outlineStyle: 'none' } as object) },
 }));

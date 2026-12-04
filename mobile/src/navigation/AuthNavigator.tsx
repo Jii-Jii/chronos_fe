@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Keyboard, Linking, StyleSheet, View } from 'react-native';
+import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { AllSetScreen } from '../screens/auth/AllSetScreen';
 import { CreateAccountScreen } from '../screens/auth/CreateAccountScreen';
 import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
@@ -10,7 +12,7 @@ import { SignInScreen } from '../screens/auth/SignInScreen';
 import { SplashScreen } from '../screens/auth/SplashScreen';
 import { WelcomeScreen } from '../screens/auth/WelcomeScreen';
 import { authService } from '../services/authService';
-import { usePreferences } from '../providers/AppPreferences';
+import { usePreferences, useTheme } from '../providers/AppPreferences';
 import type { AuthNavigation, AuthProfile, AuthRoute } from '../types/auth';
 import { MainNavigator } from './MainNavigator';
 
@@ -24,8 +26,17 @@ function resetToken(url: string | null | undefined) {
 
 export function AuthNavigator() {
   const { preferences } = usePreferences();
+  const { colors } = useTheme();
   const [stack, setStack] = useState<AuthRoute[]>([{ name: 'Splash' }]);
   const current = stack[stack.length - 1].name;
+  const darkScreen = current === 'Splash' || current === 'Welcome' || current === 'AllSet';
+  const barStyle = preferences.appearance === 'dark' || darkScreen ? 'light' : 'dark';
+
+  // Whatever shows behind the app's own views (such as the strip under Android's gesture bar) matches the screen.
+  const background = current === 'Splash' ? colors.dark : darkScreen ? colors.darkBottom : colors.cream;
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(background).catch(() => undefined);
+  }, [background]);
   const restoring = useRef<Promise<AuthProfile | null> | null>(null);
   const pendingReset = useRef<string | null>(null);
 
@@ -108,7 +119,8 @@ export function AuthNavigator() {
 
   return (
     <View style={styles.fill}>
-      <StatusBar style={preferences.appearance === 'dark' || current === 'Splash' || current === 'Welcome' || current === 'AllSet' ? 'light' : 'dark'} />
+      <StatusBar style={barStyle} />
+      <NavigationBar style={barStyle} />
       {stack.map((route, index) => (
         <View key={route.name + index} style={index === stack.length - 1 ? styles.fill : styles.hidden}>
           {screen(route)}

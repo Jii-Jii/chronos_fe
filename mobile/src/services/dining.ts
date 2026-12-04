@@ -21,6 +21,8 @@ type ApiRestaurant = {
   opensAt: string | null;
   closesAt: string | null;
   timeSlots?: ApiSlot[];
+  /** Only in a "near me" search. */
+  distanceKm?: number;
 };
 type ApiReview = { id: string; authorName: string; rating: number; text: string };
 
@@ -41,6 +43,8 @@ export type Restaurant = {
   dishes: string[];
   seating: string[];
   imageUrl?: string;
+  /** Distance from the user, e.g. "1.4 km"; only in a "near me" search. */
+  distance?: string;
   /** Upcoming slots with room for the searched party size. */
   slots: Slot[];
 };
@@ -82,13 +86,24 @@ function toRestaurant(restaurant: ApiRestaurant): Restaurant {
     dishes: restaurant.popularDishes,
     seating: restaurant.seatingOptions,
     imageUrl: image ? (image.startsWith('/') ? `${apiUrl}${image}` : image) : undefined,
+    distance: restaurant.distanceKm === undefined ? undefined : `${restaurant.distanceKm} km`,
     slots: (restaurant.timeSlots ?? []).filter(slot => slot.bookable).map(toSlot),
   };
 }
 
-/** Restaurants that still have a table for `guests`, best rated first. */
-export async function searchRestaurants(guests: number) {
-  const { restaurants } = await api<{ restaurants: ApiRestaurant[] }>('/restaurants', { query: { partySize: guests } });
+export type RestaurantSearch = {
+  guests: number;
+  /** Free text such as "Sukhumvit" or "Thong Lo, Bangkok". */
+  area?: string;
+  /** The user's position: returns restaurants within 30 km, nearest first. Ignored when `area` is set. */
+  near?: { lat: number; lng: number };
+};
+
+/** Restaurants that still have a table for `guests`: nearest first with `near`, otherwise best rated first. */
+export async function searchRestaurants({ guests, area, near }: RestaurantSearch) {
+  const { restaurants } = await api<{ restaurants: ApiRestaurant[] }>('/restaurants', {
+    query: { partySize: guests, location: area || undefined, ...(area || !near ? {} : { lat: near.lat, lng: near.lng }) },
+  });
   return restaurants.map(toRestaurant);
 }
 

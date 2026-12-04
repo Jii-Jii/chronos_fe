@@ -23,8 +23,8 @@ export function WelcomeScreen({ navigation }: { navigation: AuthNavigation }) {
       </View>
     }>
       <View style={authStyles.hero}>
-        <BrandIcon size={130} source={require('../../../assets/images/chronos-welcome.png')} />
-        <Heading title="Chronos" center dark>{t("Your schedule, flights, stays and tables — planned around your time.")}</Heading>
+        <BrandIcon size={88} />
+        <Heading title="Chronos" center dark>{t("Your schedule and restaurant tables — planned around your time.")}</Heading>
         <View style={styles.features}>
           {features.map(({ icon, label }) => (
             <View key={label} style={styles.feature}>

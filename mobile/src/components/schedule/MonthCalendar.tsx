@@ -11,9 +11,10 @@ const weekdays = {
   th: ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'],
 };
 
+// One dot per kind of plan on a day: your own events, and restaurant bookings.
 const dotColors = {
-  light: ['#A94437', '#2C6D49', '#335E9C', '#855092', '#8A590E'],
-  dark: ['#FF9788', '#86D8A6', '#99C5FF', '#E1AEF4', '#FFD07A'],
+  light: { event: '#8A590E', dining: '#2C6D49' },
+  dark: { event: '#FFD07A', dining: '#86D8A6' },
 };
 
 function MonthPicker({ selected, onSelect, onClose }: {
@@ -119,11 +120,15 @@ export function MonthCalendar({ selected, today, eventsByDate, onSelect }: {
             if (!isValidDate(day)) return <View key={day} style={styles.cell} />;
 
             const active = day === selected;
-            const visibleEvents = eventsByDate.get(day)?.slice(0, palette.length) ?? [];
+            const dayEvents = eventsByDate.get(day) ?? [];
+            const kinds = [
+              dayEvents.some(event => event.category !== 'DINING') && 'event' as const,
+              dayEvents.some(event => event.category === 'DINING') && 'dining' as const,
+            ].filter(kind => kind !== false);
             const label = formatDate(day, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }, locale);
             return (
               <Pressable key={day} accessibilityRole="button" accessibilityState={{ selected: active }}
-                accessibilityLabel={[label, day === today && t('Today'), visibleEvents.length > 0 && t('Has events')].filter(Boolean).join(', ')}
+                accessibilityLabel={[label, day === today && t('Today'), dayEvents.length > 0 && t('Has events')].filter(Boolean).join(', ')}
                 onPress={() => onSelect(day)}
                 style={({ pressed }) => [styles.cell, pressed && styles.pressed]}>
                 <View style={[styles.day, day === today && styles.dayToday, active && styles.selectedDay]}>
@@ -132,9 +137,7 @@ export function MonthCalendar({ selected, today, eventsByDate, onSelect }: {
                   </Text>
                 </View>
                 <View style={styles.dots}>
-                  {visibleEvents.map((event, index) => (
-                    <View key={event.id} style={[styles.dot, { backgroundColor: palette[index] }]} />
-                  ))}
+                  {kinds.map(kind => <View key={kind} style={[styles.dot, { backgroundColor: palette[kind] }]} />)}
                 </View>
               </Pressable>
             );
@@ -142,7 +145,10 @@ export function MonthCalendar({ selected, today, eventsByDate, onSelect }: {
         </View>
       ))}
       <View style={styles.calendarFooter}>
-        <View style={styles.legend}><View style={[styles.dot, styles.eventDot]} /><Text style={typography.small}>{t("Has events")}</Text></View>
+        <View style={styles.legends}>
+          <View style={styles.legend}><View style={[styles.dot, { backgroundColor: palette.event }]} /><Text style={typography.small}>{t("Events")}</Text></View>
+          <View style={styles.legend}><View style={[styles.dot, { backgroundColor: palette.dining }]} /><Text style={typography.small}>{t("Dining")}</Text></View>
+        </View>
         <Pressable accessibilityRole="button" onPress={() => onSelect(dateKey(new Date()))} style={styles.today}>
           <Text style={styles.todayText}>{t("Today")}</Text>
         </Pressable>
@@ -169,8 +175,8 @@ const useStyles = themedStyles((colors, typography) => StyleSheet.create({
   selectedText: { color: colors.onDark },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: 'transparent' },
   dots: { flexDirection: 'row', gap: 2, height: 5 },
-  eventDot: { backgroundColor: colors.muted },
   calendarFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 6 },
+  legends: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   today: { paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' },
   todayText: { ...typography.small, ...typography.strong },

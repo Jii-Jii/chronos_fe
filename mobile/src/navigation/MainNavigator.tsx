@@ -16,7 +16,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AuthIcon, type IconName } from '../components/auth/AuthIcon';
 import { AccountSidebar } from '../components/main/AccountSidebar';
 import {
-  AppScreen,
   HeaderProfileContext,
   type HeaderAction,
 } from '../components/main/AppScreen';
@@ -28,6 +27,7 @@ import {
   RestaurantReviewsScreen,
   TableReservedScreen,
 } from '../screens/dining/DiningScreens';
+import { AssistantScreen, greeting } from '../screens/assistant/AssistantScreen';
 import { EventDetailsScreen } from '../screens/schedule/EventDetailsScreen';
 import { EventFormScreen } from '../screens/schedule/EventFormScreen';
 import { ScheduleScreen } from '../screens/schedule/ScheduleScreen';
@@ -88,7 +88,7 @@ const tabs: { tab: Tab; label: string; menuLabel: string; icon: IconName }[] = [
   },
   {
     tab: 'restaurant',
-    label: 'Restaurant Booking',
+    label: 'Dining',
     menuLabel: 'Restaurants',
     icon: 'utensils',
   },
@@ -147,7 +147,6 @@ export function MainNavigator({
   onSignOut: () => void;
 }) {
   const styles = useStyles();
-  const { colors, typography } = useTheme();
   const { t } = useTranslation();
   const [profile, setProfile] = useState(initialProfile);
   const [destination, setDestination] = useState<Tab>('schedule');
@@ -162,6 +161,7 @@ export function MainNavigator({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [dining, setDining] = useState<DiningRoute>({ name: 'dining' });
+  const [chatHistory, setChatHistory] = useState(false);
   const [bookingError, setBookingError] = useState('');
   const [favorites, setFavorites] = useState<string[]>([]);
   // Bookable times for the restaurant, date and party size being reserved.
@@ -205,6 +205,10 @@ export function MainNavigator({
       } else setDining({ name: 'dining' });
       return true;
     }
+    if (destination === 'assistant' && chatHistory) {
+      setChatHistory(false);
+      return true;
+    }
     if (route.name === 'calendar') {
       setRoute({ name: 'agenda' });
       return true;
@@ -222,7 +226,7 @@ export function MainNavigator({
     if (destination === 'schedule') return false;
     setDestination('schedule');
     return true;
-  }, [route, destination, menuOpen, settings, editingProfile, dining]);
+  }, [route, destination, menuOpen, settings, editingProfile, dining, chatHistory]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
@@ -335,6 +339,8 @@ export function MainNavigator({
 
   function navigate(next: Tab) {
     setDestination(next);
+    // The Chat tab always opens on Capy, not on the history.
+    if (next === 'assistant') setChatHistory(false);
     setSettings(false);
     setMenuOpen(false);
   }
@@ -381,7 +387,8 @@ export function MainNavigator({
   function startBooking(
     restaurant: Restaurant,
     from: 'dining' | 'detail',
-    date = dateKey(new Date()),
+    // Open on the first day that still has a table, not on a day with nothing to pick.
+    date = restaurant.slots[0]?.date ?? dateKey(new Date()),
     time = '',
   ) {
     setBookingError('');
@@ -544,17 +551,18 @@ export function MainNavigator({
     if (destination === 'restaurant') return diningScreen();
     if (destination === 'assistant') {
       return (
-        <AppScreen title={t('Chronos AI')} left={menuAction}>
-          <View style={styles.placeholder}>
-            <View style={styles.tile}>
-              <AuthIcon name="chat" tint={colors.onPeach} size={26} />
-            </View>
-            <Text style={styles.placeholderTitle}>{t('AI Assistant')}</Text>
-            <Text style={typography.body}>
-              {t('Chat with Chronos is coming soon.')}
-            </Text>
-          </View>
-        </AppScreen>
+        <AssistantScreen
+          account={profile?.email ?? ''}
+          menuAction={menuAction}
+          greetingText={greeting(t, profile?.name ?? '', events)}
+          // Chronos AI may have added, booked or cancelled something.
+          onScheduleChanged={() => void refreshSchedule().catch(() => undefined)}
+          onViewSchedule={() => {
+            setRoute({ name: 'agenda' });
+            navigate('schedule');
+          }}
+          history={{ open: chatHistory, onOpen: () => setChatHistory(true), back: backAction }}
+        />
       );
     }
     if (route.name === 'add' || route.name === 'edit') {
@@ -673,7 +681,7 @@ export function MainNavigator({
   );
 }
 
-const useStyles = themedStyles((colors, typography) =>
+const useStyles = themedStyles(colors =>
   StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.cream },
     scene: { flex: 1 },
@@ -708,22 +716,5 @@ const useStyles = themedStyles((colors, typography) =>
       textAlign: 'center',
     },
     activeLabel: { color: colors.ink, fontWeight: '700' },
-    placeholder: {
-      padding: 24,
-      borderRadius: 24,
-      backgroundColor: colors.surface,
-      gap: 8,
-      alignItems: 'flex-start',
-    },
-    tile: {
-      width: 48,
-      height: 48,
-      borderRadius: 16,
-      backgroundColor: colors.peach,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: 4,
-    },
-    placeholderTitle: { ...typography.title, fontSize: 24, lineHeight: 30 },
   }),
 );

@@ -6,9 +6,9 @@ import { AuthLayout, Heading, authStyles } from '../../components/auth/AuthLayou
 import type { AuthNavigation } from '../../types/auth';
 
 const features = [
-  { icon: 'calendar', title: 'Your schedule, one view', detail: 'See meetings, trips and plans together.' },
-  { icon: 'plane', title: 'Book in a few taps', detail: 'Flights, hotels and restaurants — no app hopping.' },
-  { icon: 'sparkles', title: 'Or just ask Chronos', detail: '“Book dinner for two near my hotel at 8.”' },
+  { icon: 'calendar', title: 'Your schedule, one view', detail: 'See your events and bookings together.' },
+  { icon: 'utensils', title: 'Book in a few taps', detail: 'Find a restaurant and reserve a table — no app hopping.' },
+  { icon: 'sparkles', title: 'Or just ask Chronos', detail: '“Book dinner for two near me at 8.”' },
 ] as const;
 
 export function AllSetScreen({ firstName, navigation }: { firstName: string; navigation: AuthNavigation }) {
@@ -20,7 +20,7 @@ export function AllSetScreen({ firstName, navigation }: { firstName: string; nav
       <AuthButton variant="peach" label={t("Go to my schedule")} onPress={() => navigation.reset({ name: 'Main' })} />
     }>
       <View style={authStyles.group}>
-        <BrandIcon size={82} />
+        <BrandIcon size={56} />
         <Heading dark title={t('You’re all set, {name}', { name: firstName })}>{t("Chronos is ready to plan around your time. Here’s what you can do:")}</Heading>
         <View style={authStyles.actions}>
           {features.map(({ icon, title, detail }) => (

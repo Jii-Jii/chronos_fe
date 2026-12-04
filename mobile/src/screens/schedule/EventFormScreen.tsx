@@ -12,12 +12,14 @@ function Field({ label, error, locked = false, ...input }: TextInputProps & { la
   const { preferences } = usePreferences();
   const styles = useStyles();
   const { colors } = useTheme();
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <TextInput {...input} editable={!locked && input.editable !== false} accessibilityLabel={label}
         accessibilityState={{ disabled: locked }} placeholderTextColor={colors.placeholder} keyboardAppearance={preferences.appearance}
-        style={[styles.input, input.multiline && styles.multiline, error && styles.invalid, locked && styles.locked]} />
+        onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+        style={[styles.input, input.multiline && styles.multiline, focused && styles.focused, error && styles.invalid, locked && styles.locked]} />
       {error && <Text accessibilityRole="alert" style={styles.error}>{t(error)}</Text>}
     </View>
   );
@@ -113,7 +115,9 @@ const useStyles = themedStyles((colors, typography) => StyleSheet.create({
   form: { gap: 16, padding: 16, borderRadius: 24, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   field: { gap: 6 },
   label: { ...typography.small, ...typography.strong },
-  input: { minHeight: 48, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.border, color: colors.ink, fontSize: 16 },
+  // The field shows focus with its own border, so the browser's outline is hidden ('none' is a browser-only value).
+  input: { minHeight: 48, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.border, color: colors.ink, fontSize: 16, outlineWidth: 0, ...({ outlineStyle: 'none' } as object) },
+  focused: { borderColor: colors.focus },
   multiline: { minHeight: 92, textAlignVertical: 'top' },
   invalid: { borderColor: colors.error },
   locked: { opacity: 0.5 },

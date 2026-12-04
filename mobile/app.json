@@ -24,7 +24,28 @@
     },
     "plugins": [
       "expo-secure-store",
-      "expo-asset"
-    ]
+      "expo-asset",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Chronos uses your location to find restaurants near you."
+        }
+      ],
+      "expo-web-browser",
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Chronos uses the microphone so you can talk to Chronos AI.",
+          "speechRecognitionPermission": "Chronos turns what you say into text for Chronos AI."
+        }
+      ]
+    ],
+    "backgroundColor": "#F4EAE1"
   }
 }

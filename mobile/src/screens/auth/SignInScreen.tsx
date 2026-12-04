@@ -4,6 +4,7 @@ import { Keyboard, View } from 'react-native';
 import { AuthButton } from '../../components/auth/AuthButton';
 import { AuthInput } from '../../components/auth/AuthInput';
 import { AuthCheckbox, AuthLayout, AuthLink, AuthMessage, Heading, authStyles } from '../../components/auth/AuthLayout';
+import { GoogleSignIn } from '../../components/auth/GoogleButton';
 import { PasswordInput } from '../../components/auth/PasswordInput';
 import { authError, authService } from '../../services/authService';
 import type { AuthNavigation } from '../../types/auth';
@@ -50,6 +51,8 @@ export function SignInScreen({ navigation }: { navigation: AuthNavigation }) {
         </View>
         {error !== '' && <AuthMessage error>{error}</AuthMessage>}
         <AuthButton label={t(busy ? 'Signing in…' : 'Sign in')} onPress={submit} disabled={busy} />
+        <GoogleSignIn disabled={busy} onError={setError}
+          onSignedIn={() => { Keyboard.dismiss(); navigation.reset({ name: 'Main' }); }} />
       </View>
     </AuthLayout>
   );

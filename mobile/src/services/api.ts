@@ -2,10 +2,12 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store';
 
-// The Android emulator reaches the host machine at 10.0.2.2; a physical phone needs
-// EXPO_PUBLIC_API_URL set to the computer's LAN address (see .env.example).
-const localUrl = Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
-export const apiUrl = (process.env.EXPO_PUBLIC_API_URL || localUrl).replace(/\/+$/, '');
+// The backend address comes from mobile/.env (see .env.example).
+const configuredUrl = process.env.EXPO_PUBLIC_API_URL;
+if (!configuredUrl) {
+  throw new Error('EXPO_PUBLIC_API_URL is not set. Copy mobile/.env.example to mobile/.env, then restart Expo.');
+}
+export const apiUrl = configuredUrl.replace(/\/+$/, '');
 
 const tokenKey = 'chronos.token';
 // SecureStore has no web implementation; the web build is only a development preview.

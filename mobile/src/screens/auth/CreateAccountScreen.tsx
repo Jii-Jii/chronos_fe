@@ -4,6 +4,7 @@ import { Keyboard, View } from 'react-native';
 import { AuthButton } from '../../components/auth/AuthButton';
 import { AuthInput } from '../../components/auth/AuthInput';
 import { AuthCheckbox, AuthLayout, AuthLink, AuthMessage, Heading, authStyles } from '../../components/auth/AuthLayout';
+import { GoogleSignIn } from '../../components/auth/GoogleButton';
 import { PasswordInput } from '../../components/auth/PasswordInput';
 import { authError, authService } from '../../services/authService';
 import type { AuthNavigation } from '../../types/auth';
@@ -38,7 +39,7 @@ export function CreateAccountScreen({ navigation }: { navigation: AuthNavigation
       <AuthLink before={t("Already have an account?")} label={t("Sign in")} onPress={navigation.toSignIn} />
     }>
       <View style={authStyles.group}>
-        <Heading title={t("Create your account")}>{t("One place for your calendar, trips and tables — with an AI that books for you.")}</Heading>
+        <Heading title={t("Create your account")}>{t("One place for your calendar and your restaurant bookings.")}</Heading>
         <AuthInput label={t("Full name")} icon="user" value={name} onChangeText={setName}
           placeholder="Maya Chen" placeholderTextColor={colors.placeholder} hidePlaceholderOnFocus
           autoComplete="name" autoCapitalize="words" />
@@ -53,6 +54,8 @@ export function CreateAccountScreen({ navigation }: { navigation: AuthNavigation
         <AuthCheckbox checked={agreed} onChange={setAgreed} disabled={busy}>{t("I agree to the Terms of Service and Privacy Policy")}</AuthCheckbox>
         {error !== '' && <AuthMessage error>{error}</AuthMessage>}
         <AuthButton label={t(busy ? 'Creating account…' : 'Create account')} onPress={submit} disabled={busy} />
+        <GoogleSignIn disabled={busy} onError={setError}
+          onSignedIn={profile => { Keyboard.dismiss(); navigation.reset({ name: 'AllSet', firstName: profile.name.split(/\s+/)[0] }); }} />
       </View>
     </AuthLayout>
   );

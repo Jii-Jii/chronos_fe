@@ -98,10 +98,17 @@ export const authService = {
     return loadProfile();
   },
 
+  /** `idToken` is the Google ID token from the sign-in popup; the server creates the account on first use. */
+  async signInWithGoogle(idToken: string) {
+    const { token } = await api<{ token: string }>('/auth/google', { method: 'POST', auth: false, body: { tokenId: idToken } });
+    await setToken(token, true);
+    return loadProfile();
+  },
+
   /** Creates the account, signs in and returns the first name for the welcome screen. */
   async createAccount(name: string, email: string, password: string, agreed: boolean) {
-    const address = normalizeEmail(email);
     if (!name.trim()) throw new Error('Enter your full name.');
+    const address = normalizeEmail(email);
     checkPassword(password);
     if (!agreed) throw new Error('Accept the Terms of Service and Privacy Policy to continue.');
     const { token } = await api<{ token: string }>('/auth/register', {

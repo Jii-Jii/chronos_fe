@@ -25,7 +25,7 @@ export function AuthLayout({ children, footer, onBack, showBrand, dark, splash }
                 <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={t("Go back")} style={styles.back}>
                   <AuthIcon name="back" size={18} />
                 </Pressable>
-                {showBrand && <BrandIcon size={64} />}
+                {showBrand && <BrandIcon size={44} />}
               </View>
             )}
             {children}

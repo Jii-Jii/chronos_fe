@@ -1,6 +1,6 @@
 import { themedStyles, useTheme, useTranslation } from '../../providers/AppPreferences';
-import { createContext, useContext, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { createContext, useContext, useRef, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { AuthIcon, type IconName } from '../auth/AuthIcon';
 import { ProfileAvatar } from './ProfileAvatar';
 
@@ -38,14 +38,19 @@ export function HeaderButton({ action, accent = false }: { action?: HeaderAction
   );
 }
 
-export function AppScreen({ title, left, right, showProfile = false, footer, children }: {
+export function AppScreen({ title, left, right, showProfile = false, fill = false, startAtEnd = false, footer, children }: {
   title: string;
   left?: HeaderAction;
   right?: HeaderAction;
   showProfile?: boolean;
+  /** Stretch the content to the full height, so children can use flex spacers. */
+  fill?: boolean;
+  /** Keep the content scrolled to the bottom, like a conversation. */
+  startAtEnd?: boolean;
   footer?: ReactNode;
   children: ReactNode;
 }) {
+  const scroll = useRef<ScrollViewInstance>(null);
   const styles = useStyles();
   const { t } = useTranslation();
   const headerProfile = useContext(HeaderProfileContext);
@@ -64,7 +69,8 @@ export function AppScreen({ title, left, right, showProfile = false, footer, chi
           </Pressable>
         )}
       </View>
-      <ScrollView keyboardShouldPersistTaps="handled" style={styles.fill} contentContainerStyle={styles.content}>
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" style={styles.fill} contentContainerStyle={[styles.content, fill && styles.grow]}
+        onContentSizeChange={startAtEnd ? () => scroll.current?.scrollToEnd({ animated: false }) : undefined}>
         {children}
       </ScrollView>
       {footer && <View style={styles.footer}>{footer}</View>}
@@ -74,6 +80,7 @@ export function AppScreen({ title, left, right, showProfile = false, footer, chi
 
 const useStyles = themedStyles((colors, typography) => StyleSheet.create({
   fill: { flex: 1 },
+  grow: { flexGrow: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 24, paddingVertical: 12 },
   title: { ...typography.title, flex: 1, fontSize: 23, lineHeight: 29, textAlign: 'center' },
   headerButton: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

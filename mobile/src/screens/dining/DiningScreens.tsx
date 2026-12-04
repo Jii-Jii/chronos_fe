@@ -8,6 +8,7 @@ import { AppScreen, HeaderButton, type HeaderAction } from '../../components/mai
 import { themedStyles, useTheme, useTranslation } from '../../providers/AppPreferences';
 import { errorMessage } from '../../services/api';
 import { loadReviews, maxGuests, searchRestaurants, validBookingContact, type BookingDraft, type Restaurant, type Review } from '../../services/dining';
+import { currentPlace, type Place } from '../../services/location';
 import { dateKey, formatDate, isValidDate, offsetDays, weekDays } from '../../services/scheduleDates';
 
 function RestaurantImage({ restaurant, style }: { restaurant: Restaurant; style: StyleProp<ImageStyle> }) {
@@ -57,19 +58,49 @@ export function DiningScreen({ menuAction, onOpen, onReserve }: {
   const styles = useStyles();
   const { t, locale } = useTranslation();
   const { colors } = useTheme();
-  const [restaurants, setRestaurants] = useState<Restaurant[] | null>(null);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
   const [filter, setFilter] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  // The typed area, applied shortly after the user stops typing.
+  const [area, setArea] = useState('');
+  // undefined while the device location is being read; null when it is off or unavailable.
+  const [place, setPlace] = useState<Place | null | undefined>(undefined);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ key: string; restaurants: Restaurant[] | null; error: string }>({ key: '', restaurants: null, error: '' });
+
+  useEffect(() => {
+    const timer = setTimeout(() => setArea(query.trim()), 450);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   useEffect(() => {
     let active = true;
-    searchRestaurants(2).then(
-      found => { if (active) setRestaurants(found); },
-      reason => { if (active) setError(errorMessage(reason)); },
+    currentPlace().then(
+      found => { if (active) setPlace(found); },
+      () => { if (active) setPlace(null); },
     );
     return () => { active = false; };
-  }, [attempt]);
+  }, []);
+
+  // A typed area wins; otherwise search around the device, or everywhere when its location is off.
+  const waiting = !area && place === undefined;
+  const searchKey = `${area ? `area:${area}` : place ? `near:${place.lat},${place.lng}` : 'all'}#${attempt}`;
+  useEffect(() => {
+    if (waiting) return;
+    let active = true;
+    searchRestaurants({ guests: 2, area, near: place ?? undefined }).then(
+      found => { if (active) setResult({ key: searchKey, restaurants: found, error: '' }); },
+      reason => { if (active) setResult({ key: searchKey, restaurants: null, error: errorMessage(reason) }); },
+    );
+    return () => { active = false; };
+  // `searchKey` already covers the area, the position and the retry count.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchKey, waiting]);
+  const current = !waiting && result.key === searchKey ? result : { restaurants: null, error: '' };
+  const { restaurants, error } = current;
+  const status = area ? t('Restaurants in “{area}”', { area })
+    : place === undefined ? t('Finding your location…')
+    : place === null ? t('Location is off. Showing all restaurants.')
+    : place.name ? t('Near {place}', { place: place.name }) : t('Near your current location');
 
   const today = dateKey(new Date());
   // Filter chips: the six most common cuisines and tags.
@@ -85,13 +116,16 @@ export function DiningScreen({ menuAction, onOpen, onReserve }: {
 
   return (
     <AppScreen title={t('Dining')} left={menuAction} showProfile>
-      <View style={[styles.card, styles.row]}>
-        <AuthIcon name="utensils" />
-        <View style={styles.grow}>
-          <Text style={styles.cardTitle}>{t('Find a table')}</Text>
-          <Text style={styles.small}>{when === 'tonight' ? t('Tonight · Table for 2') : when === 'tomorrow' ? t('Tomorrow · Table for 2')
-            : t('{date} · Table for 2', { date: day })}</Text>
-        </View>
+      <View style={styles.stack}>
+        <AuthInput label={t('Location')} icon="mapPin" value={query} onChangeText={setQuery}
+          placeholder={place ? place.name ?? t('Current location') : t('Type an area, e.g. Sukhumvit')}
+          autoCapitalize="words" autoCorrect={false} returnKeyType="search" onSubmitEditing={() => setArea(query.trim())}
+          accessory={query !== '' && (
+            <Pressable accessibilityRole="button" accessibilityLabel={t('Clear location')} hitSlop={10} onPress={() => { setQuery(''); setArea(''); }}>
+              <Text style={styles.clear}>✕</Text>
+            </Pressable>
+          )} />
+        <Text accessibilityLiveRegion="polite" style={styles.small}>{status} · {t('Table for 2')}</Text>
       </View>
       {tags.length > 0 && (
         <View style={styles.wrap}>
@@ -104,11 +138,12 @@ export function DiningScreen({ menuAction, onOpen, onReserve }: {
       {restaurants === null && !!error && (
         <View style={styles.card}>
           <Text accessibilityRole="alert" style={styles.body}>{t(error)}</Text>
-          <AuthButton label={t('Try again')} variant="outline" onPress={() => { setError(''); setAttempt(count => count + 1); }} />
+          <AuthButton label={t('Try again')} variant="outline" onPress={() => setAttempt(count => count + 1)} />
         </View>
       )}
       {restaurants !== null && visible.length === 0 && (
-        <View style={styles.card}><Text style={styles.body}>{t('No restaurants have a table right now.')}</Text></View>
+        <View style={styles.card}><Text style={styles.body}>{area ? t('No restaurants with a free table match “{area}”.', { area })
+          : place ? t('No restaurants with a free table near you. Try typing an area.') : t('No restaurants have a table right now.')}</Text></View>
       )}
       {visible.length > 0 && (
         <Text accessibilityRole="header" style={styles.section}>{when === 'tonight' ? t('Available tonight')
@@ -122,7 +157,7 @@ export function DiningScreen({ menuAction, onOpen, onReserve }: {
               style={({ pressed }) => [styles.row, styles.restaurantLink, pressed && styles.pressed]}>
               <View style={styles.grow}>
                 <Text style={styles.cardTitle}>{restaurant.name}</Text>
-                <Text style={styles.small}>{[...restaurant.tags.map(tag => t(tag)), restaurant.price].filter(Boolean).join(' · ')}</Text>
+                <Text style={styles.small}>{[...restaurant.tags.map(tag => t(tag)), restaurant.price, restaurant.distance].filter(Boolean).join(' · ')}</Text>
               </View>
               <Text style={styles.rating}>{restaurant.rating}</Text>
             </Pressable>
@@ -153,7 +188,7 @@ export function RestaurantDetailScreen({ restaurant, favorite, onFavorite, onRes
         <RestaurantImage restaurant={restaurant} style={styles.heroImage} />
         <View pointerEvents="box-none" style={styles.heroActions}>
           <HeaderButton action={back} />
-          <HeaderButton accent action={{
+          <HeaderButton action={{
             label: favorite ? 'Remove favorite' : 'Add favorite',
             symbol: favorite ? '♥' : '♡',
             selected: favorite,
@@ -378,8 +413,11 @@ export function ConfirmBookingScreen({ restaurant, draft, saving, error, onChang
       <Text accessibilityRole="header" style={styles.section}>{t('Your details')}</Text>
       <AuthInput label={t('Full name')} icon="user" value={draft.name} editable={!saving}
         onChangeText={name => onChange({ name })} autoComplete="name" autoCapitalize="words" />
-      <AuthInput label={t('Phone (required)')} icon="user" value={draft.phone} editable={!saving}
-        onChangeText={phone => onChange({ phone })} inputMode="tel" autoComplete="tel" />
+      <AuthInput label={t('Phone (required)')} icon="phone" value={draft.phone} editable={!saving}
+        onChangeText={phone => onChange({ phone })} inputMode="tel" autoComplete="tel" placeholder="+66 81 234 5678" />
+      {draft.phone.trim() !== '' && !validBookingContact({ ...draft, name: 'x' }) && (
+        <Text accessibilityRole="alert" style={styles.error}>{t('Enter a valid phone number.')}</Text>
+      )}
       <AuthInput label={t('Special request (optional)')} icon="chat" value={draft.request} editable={!saving}
         onChangeText={request => onChange({ request })} />
       <AuthCheckbox checked={draft.addToSchedule} disabled={saving}
@@ -441,6 +479,7 @@ const useStyles = themedStyles((colors, typography) => StyleSheet.create({
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.45 },
   hero: { width: '100%', aspectRatio: 1.65, borderRadius: 22, overflow: 'hidden', backgroundColor: colors.peach },
+  clear: { color: colors.muted, fontSize: 16, fontWeight: '600' },
   heroImage: { width: '100%', height: '100%' },
   imageFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.peach },
   heroActions: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between' },

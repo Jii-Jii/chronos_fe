@@ -48,7 +48,7 @@ export function ResetLinkSentScreen({ email, navigation }: { email: string; navi
           <View style={styles.inner}><AuthIcon name="mailCheck" tint={colors.peach} size={38} /></View>
         </View>
         <Heading title={t("Check your inbox")} center>
-          {t('We sent a password reset link to {email}. It expires in 30 minutes.', { email })}
+          {t('We sent a password reset link to {email}. It expires in 1 hour.', { email })}
         </Heading>
       </View>
     </AuthLayout>
