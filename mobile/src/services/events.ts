@@ -1,4 +1,4 @@
-import type { EventCategory, EventDraft, ScheduleEvent } from '../types/schedule';
+import type { BookingInfo, EventCategory, EventDraft, ScheduleEvent } from '../types/schedule';
 import { api } from './api';
 import { dateKey } from './scheduleDates';
 
@@ -12,7 +12,25 @@ type ApiEvent = {
   endTime: string;
   booking?: { id: string; status: 'CONFIRMED' | 'CANCELLED' } | null;
 };
-type ApiBooking = { id: string; status: 'CONFIRMED' | 'CANCELLED'; eventId: string | null };
+type ApiBooking = {
+  id: string;
+  status: 'CONFIRMED' | 'CANCELLED';
+  eventId: string | null;
+  guestPhone: string | null;
+  specialRequest: string | null;
+  restaurantBooking: { partySize: number; seating: string | null } | null;
+};
+
+function bookingInfo(booking: ApiBooking): BookingInfo | undefined {
+  const table = booking.restaurantBooking;
+  if (!table) return undefined;
+  return {
+    guests: table.partySize,
+    phone: booking.guestPhone?.trim() || undefined,
+    seating: table.seating?.trim() || undefined,
+    specialRequest: booking.specialRequest?.trim() || undefined,
+  };
+}
 
 const pad = (value: number) => String(value).padStart(2, '0');
 export const clock = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -24,7 +42,10 @@ export function localDate(date: string, time: string) {
   return new Date(year, month - 1, day, hours, minutes, 0, 0);
 }
 
-function toEvent(event: ApiEvent, bookingId?: string): ScheduleEvent {
+/** The server writes "Table for 4 · Indoor" as the note of a booking's event; the booking details show that already. */
+const bookingNote = /^Table for \d+( · .+)?$/;
+
+function toEvent(event: ApiEvent, bookingId?: string, booking?: BookingInfo): ScheduleEvent {
   const start = new Date(event.startTime);
   return {
     id: event.id,
@@ -33,9 +54,10 @@ function toEvent(event: ApiEvent, bookingId?: string): ScheduleEvent {
     startTime: clock(start),
     endTime: clock(new Date(event.endTime)),
     location: event.location ?? undefined,
-    notes: event.description ?? undefined,
+    notes: event.description && !bookingNote.test(event.description.trim()) ? event.description : undefined,
     category: event.category,
     bookingId: bookingId ?? (event.booking?.status === 'CONFIRMED' ? event.booking.id : undefined),
+    booking,
   };
 }
 
@@ -53,11 +75,14 @@ export async function loadSchedule() {
     api<{ events: ApiEvent[] }>('/events'),
     api<{ bookings: ApiBooking[] }>('/bookings'),
   ]);
-  const booked = new Map<string, string>();
+  const booked = new Map<string, ApiBooking>();
   for (const booking of bookings) {
-    if (booking.status === 'CONFIRMED' && booking.eventId) booked.set(booking.eventId, booking.id);
+    if (booking.status === 'CONFIRMED' && booking.eventId) booked.set(booking.eventId, booking);
   }
-  return events.map(event => toEvent(event, booked.get(event.id)));
+  return events.map(event => {
+    const booking = booked.get(event.id);
+    return toEvent(event, booking?.id, booking && bookingInfo(booking));
+  });
 }
 
 export async function createEvent(draft: EventDraft) {
@@ -74,7 +99,7 @@ export async function updateEvent(current: ScheduleEvent, draft: EventDraft) {
     ? { title: draft.title, description: draft.notes ?? null }
     : { title: draft.title, description: draft.notes ?? null, location: draft.location ?? null, ...times(draft) };
   const { event } = await api<{ event: ApiEvent }>(`/events/${current.id}`, { method: 'PATCH', body });
-  return toEvent(event, current.bookingId);
+  return toEvent(event, current.bookingId, current.booking);
 }
 
 /** Deleting an event with an upcoming booking also cancels the booking. */

@@ -45,6 +45,10 @@ export function EventDetailsScreen({ event, deleting, deleteError, onBack, onEdi
         <Text style={styles.date}>{formatDate(event.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }, locale)}</Text>
         <Text style={typography.body}>{event.startTime}–{event.endTime}</Text>
         {!!event.location && <Detail label={t("Location")} value={event.location} />}
+        {event.booking && <Detail label={t("Guests")} value={event.booking.guests.toLocaleString(locale)} />}
+        {!!event.booking?.seating && <Detail label={t("Seating")} value={t(event.booking.seating)} />}
+        {!!event.booking?.phone && <Detail label={t("Phone")} value={event.booking.phone} />}
+        {!!event.booking?.specialRequest && <Detail label={t("Special request")} value={event.booking.specialRequest} />}
         {!!event.notes && <Detail label={t("Notes")} value={event.notes} />}
       </View>
       {!!deleteError && <Text accessibilityRole="alert" style={styles.error}>{t(deleteError)}</Text>}

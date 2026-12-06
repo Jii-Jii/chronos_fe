@@ -10,9 +10,19 @@ export type EventDraft = {
   notes?: string;
 };
 
+/** What was asked for when the table was booked. */
+export type BookingInfo = {
+  guests: number;
+  phone?: string;
+  seating?: string;
+  specialRequest?: string;
+};
+
 export type ScheduleEvent = EventDraft & {
   id: string;
   category?: EventCategory;
   /** Set when the event was created for a restaurant booking that is still confirmed. */
   bookingId?: string;
+  /** The guest count, phone and requests of that booking. */
+  booking?: BookingInfo;
 };

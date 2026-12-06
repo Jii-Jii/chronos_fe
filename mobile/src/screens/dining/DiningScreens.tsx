@@ -50,8 +50,9 @@ function RestaurantLabel({ restaurant }: { restaurant: Restaurant }) {
   );
 }
 
-export function DiningScreen({ menuAction, onOpen, onReserve }: {
+export function DiningScreen({ menuAction, onBookings, onOpen, onReserve }: {
   menuAction: HeaderAction;
+  onBookings: () => void;
   onOpen: (restaurant: Restaurant) => void;
   onReserve: (restaurant: Restaurant, date: string, time: string) => void;
 }) {
@@ -116,6 +117,11 @@ export function DiningScreen({ menuAction, onOpen, onReserve }: {
 
   return (
     <AppScreen title={t('Dining')} left={menuAction} showProfile>
+      <Pressable accessibilityRole="button" onPress={onBookings} style={({ pressed }) => [styles.bookingsLink, pressed && styles.pressed]}>
+        <AuthIcon name="calendar" size={20} tint={colors.ink} />
+        <Text style={[styles.cardTitle, styles.grow]}>{t('My bookings')}</Text>
+        <AuthIcon name="chevronRight" size={18} tint={colors.muted} />
+      </Pressable>
       <View style={styles.stack}>
         <AuthInput label={t('Location')} icon="mapPin" value={query} onChangeText={setQuery}
           placeholder={place ? place.name ?? t('Current location') : t('Type an area, e.g. Sukhumvit')}
@@ -152,19 +158,20 @@ export function DiningScreen({ menuAction, onOpen, onReserve }: {
       {visible.map(restaurant => {
         const times = restaurant.slots.filter(slot => slot.date === date).slice(0, 3).map(slot => slot.time);
         return (
-          <View key={restaurant.id} style={styles.card}>
-            <Pressable accessibilityRole="button" onPress={() => onOpen(restaurant)}
-              style={({ pressed }) => [styles.row, styles.restaurantLink, pressed && styles.pressed]}>
+          // The whole card opens the restaurant; the time buttons inside still reserve that time.
+          <Pressable key={restaurant.id} accessibilityRole="button" accessibilityLabel={restaurant.name} onPress={() => onOpen(restaurant)}
+            style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+            <View style={[styles.row, styles.restaurantLink]}>
               <View style={styles.grow}>
                 <Text style={styles.cardTitle}>{restaurant.name}</Text>
                 <Text style={styles.small}>{[...restaurant.tags.map(tag => t(tag)), restaurant.price, restaurant.distance].filter(Boolean).join(' · ')}</Text>
               </View>
               <Text style={styles.rating}>{restaurant.rating}</Text>
-            </Pressable>
+            </View>
             <View style={styles.wrap}>
               {times.map(time => <Choice key={time} label={time} wide onPress={() => onReserve(restaurant, date, time)} />)}
             </View>
-          </View>
+          </Pressable>
         );
       })}
     </AppScreen>
@@ -467,6 +474,7 @@ const useStyles = themedStyles((colors, typography) => StyleSheet.create({
   body: { ...typography.body },
   cardTitle: { ...typography.strong, color: colors.ink, fontSize: 15 },
   restaurantLink: { minHeight: 44 },
+  bookingsLink: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14, borderRadius: 20, backgroundColor: colors.surface },
   reviewsLink: { minHeight: 44, alignSelf: 'flex-start', flexWrap: 'wrap', maxWidth: '100%' },
   choice: { minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12, borderRadius: 18, backgroundColor: colors.surface },
   choiceText: { color: colors.ink, fontSize: 14, fontWeight: '600' },

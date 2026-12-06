@@ -27,6 +27,7 @@ import {
   RestaurantReviewsScreen,
   TableReservedScreen,
 } from '../screens/dining/DiningScreens';
+import { BookingDetailsScreen, BookingsScreen } from '../screens/dining/BookingsScreens';
 import { AssistantScreen, greeting } from '../screens/assistant/AssistantScreen';
 import { EventDetailsScreen } from '../screens/schedule/EventDetailsScreen';
 import { EventFormScreen } from '../screens/schedule/EventFormScreen';
@@ -34,6 +35,7 @@ import { ScheduleScreen } from '../screens/schedule/ScheduleScreen';
 import { EditProfileScreen } from '../screens/settings/EditProfileScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { errorMessage } from '../services/api';
+import { cancelBooking, loadBookings, type MyBooking } from '../services/bookings';
 import { authService, avatarImage } from '../services/authService';
 import {
   SoldOutError,
@@ -58,6 +60,8 @@ import type { EventDraft, ScheduleEvent } from '../types/schedule';
 type Tab = 'schedule' | 'restaurant' | 'assistant';
 type DiningRoute =
   | { name: 'dining' }
+  | { name: 'bookings' }
+  | { name: 'booking'; bookingId: string }
   | { name: 'detail'; restaurant: Restaurant }
   | { name: 'reviews'; restaurant: Restaurant }
   | {
@@ -164,6 +168,10 @@ export function MainNavigator({
   const [chatHistory, setChatHistory] = useState(false);
   const [bookingError, setBookingError] = useState('');
   const [favorites, setFavorites] = useState<string[]>([]);
+  // The user's table bookings, loaded each time My bookings opens. `items` stays while a reload runs.
+  const [bookings, setBookings] = useState<{ items: MyBooking[] | null; error: string }>({ items: null, error: '' });
+  const [bookingsAttempt, setBookingsAttempt] = useState(0);
+  const [cancelError, setCancelError] = useState('');
   // Bookable times for the restaurant, date and party size being reserved.
   const [slots, setSlots] = useState<{ key: string; items: Slot[] | null; error: string }>({ key: '', items: null, error: '' });
   const [slotsAttempt, setSlotsAttempt] = useState(0);
@@ -184,6 +192,23 @@ export function MainNavigator({
     };
   }, [loadAttempt]);
 
+  const bookingsOpen = destination === 'restaurant' && dining.name === 'bookings';
+  useEffect(() => {
+    if (!bookingsOpen) return;
+    let active = true;
+    loadBookings().then(
+      items => {
+        if (active) setBookings({ items, error: '' });
+      },
+      reason => {
+        if (active) setBookings(current => ({ ...current, error: current.items ? '' : errorMessage(reason, 'Couldn’t load your bookings.') }));
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [bookingsOpen, bookingsAttempt]);
+
   const back = useCallback(() => {
     if (menuOpen) {
       setMenuOpen(false);
@@ -200,6 +225,10 @@ export function MainNavigator({
       Keyboard.dismiss();
       setBookingError('');
       if (dining.name === 'confirm') setDining({ ...dining, name: 'reserve' });
+      else if (dining.name === 'booking') {
+        setCancelError('');
+        setDining({ name: 'bookings' });
+      }
       else if (dining.name === 'reviews' || (dining.name === 'reserve' && dining.from === 'detail')) {
         setDining({ name: 'detail', restaurant: dining.restaurant });
       } else setDining({ name: 'dining' });
@@ -337,6 +366,34 @@ export function MainNavigator({
     }, 'Couldn’t delete this event. Try again.');
   }
 
+  async function cancelMyBooking(id: string) {
+    if (writeInProgress.current) return;
+    writeInProgress.current = true;
+    setSaving(true);
+    setCancelError('');
+    try {
+      await cancelBooking(id);
+      setBookings(current => ({
+        ...current,
+        items: current.items?.map(item => (item.id === id ? { ...item, cancelled: true, canCancel: false } : item)) ?? null,
+      }));
+      // The server removed the booking's schedule event.
+      void refreshSchedule().catch(() => undefined);
+    } catch (reason) {
+      setCancelError(errorMessage(reason, 'Couldn’t cancel this booking. Try again.'));
+    } finally {
+      writeInProgress.current = false;
+      setSaving(false);
+    }
+  }
+
+  function openBookings() {
+    setCancelError('');
+    setBookings(current => ({ ...current, error: '' }));
+    setDining({ name: 'bookings' });
+    navigate('restaurant');
+  }
+
   function navigate(next: Tab) {
     setDestination(next);
     // The Chat tab always opens on Capy, not on the history.
@@ -462,10 +519,42 @@ export function MainNavigator({
       return (
         <DiningScreen
           menuAction={menuAction}
+          onBookings={openBookings}
           onOpen={restaurant => setDining({ name: 'detail', restaurant })}
           onReserve={(restaurant, date, time) =>
             startBooking(restaurant, 'dining', date, time)
           }
+        />
+      );
+    }
+    if (dining.name === 'bookings') {
+      return (
+        <BookingsScreen
+          bookings={bookings.items}
+          error={bookings.error}
+          onRetry={() => {
+            setBookings(current => ({ ...current, error: '' }));
+            setBookingsAttempt(attempt => attempt + 1);
+          }}
+          onOpen={booking => {
+            setCancelError('');
+            setDining({ name: 'booking', bookingId: booking.id });
+          }}
+          onFindTable={() => setDining({ name: 'dining' })}
+          back={backAction}
+        />
+      );
+    }
+    if (dining.name === 'booking') {
+      const booking = bookings.items?.find(item => item.id === dining.bookingId);
+      if (!booking) return null;
+      return (
+        <BookingDetailsScreen
+          booking={booking}
+          cancelling={saving}
+          error={cancelError}
+          onCancel={() => void cancelMyBooking(booking.id)}
+          back={backAction}
         />
       );
     }
@@ -657,12 +746,20 @@ export function MainNavigator({
       {menuOpen && (
         <AccountSidebar
           profile={profile}
-          items={tabs.map(({ tab, menuLabel, icon }) => ({
-            label: menuLabel,
-            icon,
-            selected: !settings && destination === tab,
-            onPress: () => navigate(tab),
-          }))}
+          items={[
+            ...tabs.map(({ tab, menuLabel, icon }) => ({
+              label: menuLabel,
+              icon,
+              selected: !settings && destination === tab && !(tab === 'restaurant' && (dining.name === 'bookings' || dining.name === 'booking')),
+              onPress: () => navigate(tab),
+            })),
+            {
+              label: 'My bookings',
+              icon: 'calendar' as const,
+              selected: !settings && destination === 'restaurant' && (dining.name === 'bookings' || dining.name === 'booking'),
+              onPress: openBookings,
+            },
+          ]}
           settings={{
             label: 'Settings',
             icon: 'settings',
