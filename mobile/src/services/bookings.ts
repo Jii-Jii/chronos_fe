@@ -40,9 +40,6 @@ export type MyBooking = {
   specialRequest?: string;
 };
 
-/** A table is still "upcoming" for as long as a meal lasts after it starts. */
-const mealMs = 90 * 60 * 1000;
-
 function toBooking(booking: ApiBooking): MyBooking | null {
   const table = booking.restaurantBooking;
   if (booking.type !== 'RESTAURANT' || !table) return null;
@@ -76,8 +73,9 @@ export async function cancelBooking(id: string) {
   await api(`/bookings/${id}`, { method: 'DELETE' });
 }
 
+/** Upcoming until the booked time arrives; after that it is an earlier booking. */
 export function isUpcoming(booking: MyBooking, now = new Date()) {
-  return !booking.cancelled && booking.start.getTime() + mealMs >= now.getTime();
+  return !booking.cancelled && booking.start.getTime() >= now.getTime();
 }
 
 /** Upcoming bookings soonest first, then everything else newest first. */

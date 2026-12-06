@@ -149,6 +149,8 @@ const thai: Record<string, string> = {
   'My bookings': 'การจองของฉัน',
   'Booking details': 'รายละเอียดการจอง',
   'Loading bookings': 'กำลังโหลดการจอง',
+  'Getting things ready…': 'กำลังเตรียมทุกอย่าง…',
+  'Waking up the server. This can take up to a minute.': 'กำลังปลุกเซิร์ฟเวอร์ อาจใช้เวลาถึงหนึ่งนาที',
   'Couldn’t load your bookings.': 'โหลดการจองไม่สำเร็จ',
   'You haven’t booked a table yet.': 'คุณยังไม่ได้จองโต๊ะ',
   'Upcoming': 'กำลังจะมาถึง',

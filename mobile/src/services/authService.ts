@@ -58,7 +58,8 @@ export const authService = {
   async restoreSession() {
     if (!(await loadToken())) return null;
     try {
-      return await loadProfile(8000);
+      // Long enough for a sleeping server to wake up, so a returning user isn't sent to Welcome.
+      return await loadProfile(45000);
     } catch {
       // An expired token was already cleared by the API client; when the server is just
       // unreachable the token is kept for the next launch.
