@@ -15,6 +15,17 @@ export const colors = {
   onDark: '#FFF7F0',
   error: '#9B2F23',
   onPeach: '#45261D',
+  // The 3D chat bubbles (ClayBubble). Their tails are pictures drawn with these colours: design/bubble-tails.swift.
+  bubbleTop: '#FFFFFF',
+  bubbleBottom: '#F8EADD',
+  bubbleGlow: '#FFFFFF',
+  bubbleShade: 'rgba(217, 168, 133, 0.55)',
+  bubbleDrop: 'rgba(168, 117, 85, 0.28)',
+  userBubbleTop: '#8A6450',
+  userBubbleBottom: '#5A3D2E',
+  userBubbleGlow: 'rgba(255, 227, 204, 0.45)',
+  userBubbleShade: 'rgba(43, 23, 13, 0.55)',
+  userBubbleDrop: 'rgba(74, 46, 31, 0.32)',
 };
 
 export const darkColors: typeof colors = {
@@ -32,4 +43,14 @@ export const darkColors: typeof colors = {
   darkTop: '#422B22',
   darkBottom: '#261711',
   error: '#FFB4A9',
+  bubbleTop: '#463229',
+  bubbleBottom: '#33241D',
+  bubbleGlow: 'rgba(255, 226, 204, 0.16)',
+  bubbleShade: 'rgba(0, 0, 0, 0.45)',
+  bubbleDrop: 'rgba(0, 0, 0, 0.38)',
+  userBubbleTop: '#8D604E',
+  userBubbleBottom: '#5F3D31',
+  userBubbleGlow: 'rgba(255, 227, 204, 0.32)',
+  userBubbleShade: 'rgba(25, 10, 5, 0.55)',
+  userBubbleDrop: 'rgba(0, 0, 0, 0.42)',
 };

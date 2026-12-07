@@ -1,8 +1,10 @@
 import { themedStyles, usePreferences, useTheme, useTranslation } from '../../providers/AppPreferences';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { AuthIcon, type IconName } from '../../components/auth/AuthIcon';
 import { AppScreen, type HeaderAction } from '../../components/main/AppScreen';
+import { ChronosCharacter, type Face } from '../../components/main/ChronosCharacter';
+import { ClayBubble } from '../../components/main/ClayBubble';
 import { errorMessage } from '../../services/api';
 import {
   answerAction,
@@ -39,7 +41,7 @@ export function greeting(t: Translate, name: string, events: ScheduleEvent[] | n
     : `${hello} ${t('Nothing else is on your schedule today. Want me to plan something or book a table?')}`;
 }
 
-// What Capy says once a confirmed action has run. The server only answers "Action completed".
+// What Chronos says once a confirmed action has run. The server only answers "Action completed".
 function doneText(t: Translate, type: string) {
   switch (type) {
     case 'search_and_book_restaurant': return t('Booked! It’s in your schedule.');
@@ -138,7 +140,7 @@ export function AssistantScreen({ account, menuAction, greetingText, onScheduleC
   greetingText: string;
   onScheduleChanged: () => void;
   onViewSchedule: () => void;
-  /** Chat history is shown in place of Capy, so a reply still on its way isn't lost. */
+  /** Chat history is shown in place of Chronos, so a reply still on its way isn't lost. */
   history?: { open: boolean; onOpen: () => void; back: HeaderAction };
 }) {
   const { t } = useTranslation();
@@ -176,11 +178,7 @@ export function AssistantScreen({ account, menuAction, greetingText, onScheduleC
   const bubble: Bubble = speech.error
     ? { text: t(speech.error), mood: 'sorry' }
     : chat.bubble ?? { text: greetingText, mood: 'happy' };
-  const capy = state === 'listening'
-    ? require('../../../assets/images/capy-surprised.png')
-    : state === 'ready' && bubble.mood === 'sorry'
-      ? require('../../../assets/images/capy-sorry.png')
-      : require('../../../assets/images/capy-happy.png');
+  const face: Face = state === 'listening' ? 'half' : state === 'thinking' || bubble.mood === 'sorry' ? 'closed' : 'happy';
   const hasButtons = state === 'ready' && Boolean(bubble.action || bubble.viewSchedule);
 
   if (history?.open) return <ChatHistoryScreen messages={chat.messages} back={history.back} />;
@@ -193,7 +191,8 @@ export function AssistantScreen({ account, menuAction, greetingText, onScheduleC
     )}>
       <View style={styles.spacer} />
       <View style={styles.stage}>
-        <SpeechBubble wide={state === 'ready' && (hasButtons || bubble.text.length > 90)}>
+        <ClayBubble kind="speech" tailLeft={TAIL_LEFT}
+          style={[styles.bubble, state === 'ready' && (hasButtons || bubble.text.length > 90) && styles.bubbleWide]}>
           {state === 'listening' && <Text style={styles.message}>{t('I’m listening…')}</Text>}
           {state === 'thinking' && <ThinkingDots />}
           {state === 'ready' && (
@@ -210,10 +209,9 @@ export function AssistantScreen({ account, menuAction, greetingText, onScheduleC
               {bubble.viewSchedule && <BubbleButton label="View in schedule" onPress={onViewSchedule} />}
             </View>
           )}
-        </SpeechBubble>
+        </ClayBubble>
         <View style={styles.companion}>
-          <View style={styles.halo} />
-          <Image source={capy} accessible={false} style={styles.capy} />
+          <ChronosCharacter face={face} speech={state === 'ready' ? bubble.text : ''} size={204} />
         </View>
       </View>
       <View style={styles.gap} />
@@ -244,7 +242,7 @@ export function AssistantScreen({ account, menuAction, greetingText, onScheduleC
           </View>
         )}
         <Text style={styles.hint}>
-          {t(state === 'listening' ? 'Listening… tap to send' : state === 'thinking' ? 'Capy is thinking…' : chat.bubble ? 'Tap to reply' : 'Tap to talk')}
+          {t(state === 'listening' ? 'Listening… tap to send' : state === 'thinking' ? 'Chronos is thinking…' : chat.bubble ? 'Tap to reply' : 'Tap to talk')}
         </Text>
       </View>}
     </AppScreen>
@@ -277,7 +275,7 @@ function ChatInput({ value, onChange, onSend, onTalk, onBlur, thinking }: {
         // Keep the keyboard up after sending, so the next message can be typed straight away.
         // (submitBehavior on phones; the web version only knows blurOnSubmit.)
         submitBehavior="submit" blurOnSubmit={false} returnKeyType="send" enablesReturnKeyAutomatically
-        placeholder={t(thinking ? 'Capy is thinking…' : 'Ask Capy anything…')} placeholderTextColor={colors.muted}
+        placeholder={t(thinking ? 'Chronos is thinking…' : 'Ask Chronos anything…')} placeholderTextColor={colors.muted}
         accessibilityLabel={t('Message Chronos AI')} style={styles.inputText} />
       <Pressable accessibilityRole="button" accessibilityLabel={t(talkInstead ? 'Talk to Chronos AI' : 'Send')}
         accessibilityState={{ disabled: thinking }} disabled={thinking} onPress={talkInstead ? onTalk : send}
@@ -359,7 +357,7 @@ function ThinkingDots() {
     return () => loop.stop();
   }, [value]);
   return (
-    <View accessible accessibilityLabel={t('Capy is thinking…')} style={styles.dots}>
+    <View accessible accessibilityLabel={t('Chronos is thinking…')} style={styles.dots}>
       {[0, 1, 2].map(index => (
         <Animated.View key={index} style={[styles.dot, {
           opacity: value.interpolate({ inputRange: [0, index, index + 0.5, index + 1, 3], outputRange: [0.35, 0.35, 1, 0.35, 0.35] }),
@@ -369,56 +367,16 @@ function ThinkingDots() {
   );
 }
 
-// Where the tail starts along the bubble's bottom edge, so its tip lands over Capy's head.
-const TAIL_LEFT = 136;
-
-/** Comic-style bubble: dark outline, hard tan shadow and a tail pointing down at Capy. */
-function SpeechBubble({ wide, children }: { wide: boolean; children: ReactNode }) {
-  const { colors } = useTheme();
-  const styles = useStyles();
-  return (
-    <View style={[styles.bubbleWrap, wide && styles.bubbleWide]}>
-      <View style={styles.bubbleShadow} />
-      <View style={styles.tail}>
-        <Triangle left={3.5} right={26.1} apex={37.4} top={5} height={29.4} color={colors.tan} />
-      </View>
-      <View style={styles.bubble}>{children}</View>
-      <View style={styles.tail}>
-        {/* The outline, then the fill inset by the 2px line; the fill also hides the bubble's border under the tail. */}
-        <Triangle left={-1.5} right={21.1} apex={32.4} top={0} height={29.4} color={colors.ink} />
-        <Triangle left={1.5} right={18.9} apex={27.6} top={0} height={22.6} color={colors.surface} />
-      </View>
-    </View>
-  );
-}
-
-/** A triangle with a flat top edge from `left` to `right` and its tip at (`apex`, `height`). */
-function Triangle({ left, right, apex, top, height, color }: {
-  left: number; right: number; apex: number; top: number; height: number; color: string;
-}) {
-  // A border triangle has its tip under the right corner; skewing it moves the tip to `apex`.
-  const shear = (apex - right) / height;
-  return (
-    <View style={{
-      position: 'absolute', top, left: left + (height / 2) * shear, width: 0, height: 0,
-      borderTopWidth: height, borderTopColor: color, borderLeftWidth: right - left, borderLeftColor: 'transparent',
-      transform: [{ skewX: `${(Math.atan(shear) * 180) / Math.PI}deg` }],
-    }} />
-  );
-}
+// Where the tail starts along the bubble's bottom edge, so its tip lands over Chronos's head.
+const TAIL_LEFT = 150;
 
 const useStyles = themedStyles(colors => StyleSheet.create({
   spacer: { flexGrow: 1 },
-  // The gap between Capy and the controls shrinks first on short screens.
+  // The gap between Chronos and the controls shrinks first on short screens.
   gap: { flexGrow: 1, maxHeight: 72 },
   stage: { width: '100%', maxWidth: 345, alignSelf: 'center' },
-  bubbleWrap: { width: 240, maxWidth: '100%', marginBottom: 36 },
+  bubble: { width: 240, maxWidth: '100%', marginBottom: 36, paddingTop: 24, paddingBottom: 22, paddingHorizontal: 22 },
   bubbleWide: { width: 320 },
-  bubbleShadow: { position: 'absolute', top: 5, left: 5, right: -5, bottom: -5, borderRadius: 24, backgroundColor: colors.tan },
-  bubble: {
-    borderRadius: 24, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.surface,
-    paddingTop: 22, paddingBottom: 20, paddingHorizontal: 20,
-  },
   reply: { gap: 12 },
   message: { color: colors.ink, fontSize: 17, lineHeight: 26, fontWeight: '500' },
   summary: { color: colors.ink, fontSize: 15, lineHeight: 22, fontWeight: '700' },
@@ -429,10 +387,7 @@ const useStyles = themedStyles(colors => StyleSheet.create({
   bubbleButtonOutlineLabel: { color: colors.ink },
   dots: { flexDirection: 'row', gap: 8, alignSelf: 'center', paddingVertical: 2 },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.muted },
-  tail: { position: 'absolute', top: '100%', marginTop: -2, left: TAIL_LEFT, width: 40, height: 36 },
   companion: { height: 176, alignItems: 'center', justifyContent: 'center' },
-  halo: { position: 'absolute', top: 6, width: 168, height: 168, borderRadius: 84, backgroundColor: colors.peach },
-  capy: { width: 176, height: 176 },
   dock: { alignItems: 'center', gap: 4 },
   controls: { flexDirection: 'row', alignItems: 'center', gap: 28 },
   voice: { width: 88, height: 88, alignItems: 'center', justifyContent: 'center' },
@@ -448,6 +403,7 @@ const useStyles = themedStyles(colors => StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, borderRadius: 28,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingVertical: 6, paddingRight: 6, paddingLeft: 20,
   },
-  inputText: { flex: 1, minHeight: 26, paddingVertical: 0, color: colors.ink, fontSize: 17, fontWeight: '500' },
+  // The rounded box around it is the field; the browser's own focus outline is hidden ('none' is a browser-only value).
+  inputText: { flex: 1, minHeight: 26, paddingVertical: 0, color: colors.ink, fontSize: 17, fontWeight: '500', outlineWidth: 0, ...({ outlineStyle: 'none' } as object) },
   inputButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
 }));
