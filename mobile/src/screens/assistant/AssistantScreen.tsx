@@ -131,9 +131,10 @@ function useAssistantChat(account: string, onScheduleChanged: () => void) {
   return { busy, bubble, messages, send, answer };
 }
 
-export function AssistantScreen({ account, menuAction, greetingText, onScheduleChanged, onViewSchedule, history }: {
+export function AssistantScreen({ account, keyboardVisible, menuAction, greetingText, onScheduleChanged, onViewSchedule, history }: {
   /** The signed-in email; each account has its own saved conversation. */
   account: string;
+  keyboardVisible: boolean;
   menuAction: HeaderAction;
   greetingText: string;
   onScheduleChanged: () => void;
@@ -182,16 +183,17 @@ export function AssistantScreen({ account, menuAction, greetingText, onScheduleC
       ? require('../../../assets/images/capy-sorry.png')
       : require('../../../assets/images/capy-happy.png');
   const hasButtons = state === 'ready' && Boolean(bubble.action || bubble.viewSchedule);
+  const keyboardOpen = typing && keyboardVisible;
 
   if (history?.open) return <ChatHistoryScreen messages={chat.messages} back={history.back} />;
 
   return (
-    <AppScreen title={t('Chronos AI')} left={menuAction} showProfile fill footer={typing && (
+    <AppScreen title={t('Chronos AI')} left={menuAction} showProfile fill startAtEnd avoidKeyboard footer={typing && (
       <ChatInput value={draft} onChange={setDraft} onSend={sendDraft} onTalk={talk} thinking={chat.busy}
         // Closing the keyboard with nothing typed goes back to the voice buttons.
         onBlur={() => !draft.trim() && setTyping(false)} />
     )}>
-      <View style={styles.spacer} />
+      {!keyboardOpen && <View style={styles.spacer} />}
       <View style={styles.stage}>
         <SpeechBubble wide={state === 'ready' && (hasButtons || bubble.text.length > 90)}>
           {state === 'listening' && <Text style={styles.message}>{t('I’m listening…')}</Text>}
@@ -216,7 +218,7 @@ export function AssistantScreen({ account, menuAction, greetingText, onScheduleC
           <Image source={capy} accessible={false} style={styles.capy} />
         </View>
       </View>
-      <View style={styles.gap} />
+      {!keyboardOpen && <View style={styles.gap} />}
       {!typing && <View style={styles.dock}>
         {state === 'listening' ? (
           <View style={styles.controls}>
@@ -243,7 +245,7 @@ export function AssistantScreen({ account, menuAction, greetingText, onScheduleC
             <DockButton icon="clock" label="Chat history" onPress={history?.onOpen} />
           </View>
         )}
-        <Text style={styles.hint}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.hint}>
           {t(state === 'listening' ? 'Listening… tap to send' : state === 'thinking' ? 'Capy is thinking…' : chat.bubble ? 'Tap to reply' : 'Tap to talk')}
         </Text>
       </View>}
@@ -443,7 +445,7 @@ const useStyles = themedStyles(colors => StyleSheet.create({
   talk: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
   talkThinking: { backgroundColor: colors.peach },
   pressed: { opacity: 0.65 },
-  hint: { color: colors.muted, fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  hint: { alignSelf: 'stretch', textAlign: 'center', color: colors.muted, fontSize: 14, lineHeight: 20, fontWeight: '600' },
   inputBox: {
     flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, borderRadius: 28,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingVertical: 6, paddingRight: 6, paddingLeft: 20,
