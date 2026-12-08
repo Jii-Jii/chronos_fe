@@ -17,7 +17,7 @@ const TALK: Face[] = ['half', 'open', 'closed', 'open', 'half', 'happy'];
 const STEP_MS = 130;
 
 /**
- * Chronos, the clock companion. It rests on `face`, moves its mouth for a moment whenever `speech` changes to
+ * Rono, the clock companion. It rests on `face`, moves its mouth for a moment whenever `speech` changes to
  * something new (longer for longer sentences), and blinks now and then while happy.
  */
 export function ChronosCharacter({ face, speech, size }: { face: Face; speech: string; size: number }) {

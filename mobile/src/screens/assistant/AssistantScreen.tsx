@@ -41,7 +41,7 @@ export function greeting(t: Translate, name: string, events: ScheduleEvent[] | n
     : `${hello} ${t('Nothing else is on your schedule today. Want me to plan something or book a table?')}`;
 }
 
-// What Chronos says once a confirmed action has run. The server only answers "Action completed".
+// What Rono says once a confirmed action has run. The server only answers "Action completed".
 function doneText(t: Translate, type: string) {
   switch (type) {
     case 'search_and_book_restaurant': return t('Booked! It’s in your schedule.');
@@ -140,7 +140,7 @@ export function AssistantScreen({ account, menuAction, greetingText, onScheduleC
   greetingText: string;
   onScheduleChanged: () => void;
   onViewSchedule: () => void;
-  /** Chat history is shown in place of Chronos, so a reply still on its way isn't lost. */
+  /** Chat history is shown in place of Rono, so a reply still on its way isn't lost. */
   history?: { open: boolean; onOpen: () => void; back: HeaderAction };
 }) {
   const { t } = useTranslation();
@@ -242,7 +242,7 @@ export function AssistantScreen({ account, menuAction, greetingText, onScheduleC
           </View>
         )}
         <Text style={styles.hint}>
-          {t(state === 'listening' ? 'Listening… tap to send' : state === 'thinking' ? 'Chronos is thinking…' : chat.bubble ? 'Tap to reply' : 'Tap to talk')}
+          {t(state === 'listening' ? 'Listening… tap to send' : state === 'thinking' ? 'Rono is thinking…' : chat.bubble ? 'Tap to reply' : 'Tap to talk')}
         </Text>
       </View>}
     </AppScreen>
@@ -275,7 +275,7 @@ function ChatInput({ value, onChange, onSend, onTalk, onBlur, thinking }: {
         // Keep the keyboard up after sending, so the next message can be typed straight away.
         // (submitBehavior on phones; the web version only knows blurOnSubmit.)
         submitBehavior="submit" blurOnSubmit={false} returnKeyType="send" enablesReturnKeyAutomatically
-        placeholder={t(thinking ? 'Chronos is thinking…' : 'Ask Chronos anything…')} placeholderTextColor={colors.muted}
+        placeholder={t(thinking ? 'Rono is thinking…' : 'Ask Rono anything…')} placeholderTextColor={colors.muted}
         accessibilityLabel={t('Message Chronos AI')} style={styles.inputText} />
       <Pressable accessibilityRole="button" accessibilityLabel={t(talkInstead ? 'Talk to Chronos AI' : 'Send')}
         accessibilityState={{ disabled: thinking }} disabled={thinking} onPress={talkInstead ? onTalk : send}
@@ -357,7 +357,7 @@ function ThinkingDots() {
     return () => loop.stop();
   }, [value]);
   return (
-    <View accessible accessibilityLabel={t('Chronos is thinking…')} style={styles.dots}>
+    <View accessible accessibilityLabel={t('Rono is thinking…')} style={styles.dots}>
       {[0, 1, 2].map(index => (
         <Animated.View key={index} style={[styles.dot, {
           opacity: value.interpolate({ inputRange: [0, index, index + 0.5, index + 1, 3], outputRange: [0.35, 0.35, 1, 0.35, 0.35] }),
@@ -367,12 +367,12 @@ function ThinkingDots() {
   );
 }
 
-// Where the tail starts along the bubble's bottom edge, so its tip lands over Chronos's head.
+// Where the tail starts along the bubble's bottom edge, so its tip lands over Rono's head.
 const TAIL_LEFT = 150;
 
 const useStyles = themedStyles(colors => StyleSheet.create({
   spacer: { flexGrow: 1 },
-  // The gap between Chronos and the controls shrinks first on short screens.
+  // The gap between Rono and the controls shrinks first on short screens.
   gap: { flexGrow: 1, maxHeight: 72 },
   stage: { width: '100%', maxWidth: 345, alignSelf: 'center' },
   bubble: { width: 240, maxWidth: '100%', marginBottom: 36, paddingTop: 24, paddingBottom: 22, paddingHorizontal: 22 },

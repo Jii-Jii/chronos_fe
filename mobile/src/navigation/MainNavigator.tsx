@@ -99,7 +99,7 @@ const tabs: { tab: Tab; label: string; menuLabel: string; icon: IconName }[] = [
   {
     tab: 'assistant',
     label: 'AI Assistant',
-    menuLabel: 'Chat with Chronos',
+    menuLabel: 'Chat with Rono',
     icon: 'chat',
   },
 ];
@@ -396,7 +396,7 @@ export function MainNavigator({
 
   function navigate(next: Tab) {
     setDestination(next);
-    // The Chat tab always opens on Capy, not on the history.
+    // The Chat tab always opens on Rono, not on the history.
     if (next === 'assistant') setChatHistory(false);
     setSettings(false);
     setMenuOpen(false);
@@ -696,6 +696,7 @@ export function MainNavigator({
             : menuAction
         }
         onFullCalendar={() => setRoute({ name: 'calendar' })}
+        onFindTable={() => navigate('restaurant')}
         onRetry={() => {
           setLoadFailed(false);
           setLoadAttempt(attempt => attempt + 1);

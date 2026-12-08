@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Image, Platform, StyleSheet, View, type ViewProps } from 'react-native';
+import { Image, StyleSheet, View, type ViewProps } from 'react-native';
 import { themedStyles, usePreferences } from '../../providers/AppPreferences';
+import { gradient } from '../../theme/gradient';
 
 // Light and dark picture of each tail (drawn by design/bubble-tails.swift).
 const tails = {
@@ -10,7 +11,7 @@ const tails = {
 };
 
 /**
- * A soft 3D chat bubble. `speech` is Chronos talking, tail pointing down; `reply` and `user` are the two sides
+ * A soft 3D chat bubble. `speech` is Rono talking, tail pointing down; `reply` and `user` are the two sides
  * of the chat history, tail at the bottom left or right. Size and padding come from `style`.
  */
 export function ClayBubble({ kind, tailLeft = 0, style, children, ...view }: ViewProps & {
@@ -32,20 +33,14 @@ export function ClayBubble({ kind, tailLeft = 0, style, children, ...view }: Vie
   );
 }
 
-// Browsers and phones name the gradient style differently.
-function gradient(top: string, bottom: string) {
-  const image = `linear-gradient(180deg, ${top} 0%, ${bottom} 72%)`;
-  return Platform.OS === 'web' ? ({ backgroundImage: image } as object) : { experimental_backgroundImage: image };
-}
-
 const useStyles = themedStyles(colors => StyleSheet.create({
   body: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 30 },
   chronosBody: {
-    backgroundColor: colors.bubbleBottom, ...gradient(colors.bubbleTop, colors.bubbleBottom),
+    backgroundColor: colors.bubbleBottom, ...gradient(180, colors.bubbleTop, colors.bubbleBottom, 72),
     boxShadow: `inset -4px -8px 14px ${colors.bubbleShade}, inset 3px 5px 8px ${colors.bubbleGlow}, 0px 12px 22px ${colors.bubbleDrop}`,
   },
   userBody: {
-    backgroundColor: colors.userBubbleBottom, ...gradient(colors.userBubbleTop, colors.userBubbleBottom),
+    backgroundColor: colors.userBubbleBottom, ...gradient(180, colors.userBubbleTop, colors.userBubbleBottom, 72),
     boxShadow: `inset -4px -8px 12px ${colors.userBubbleShade}, inset 3px 5px 8px ${colors.userBubbleGlow}, 0px 12px 22px ${colors.userBubbleDrop}`,
   },
   tail: { position: 'absolute', width: 80, height: 70 },

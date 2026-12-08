@@ -6,7 +6,7 @@ import type { ScheduleEvent } from '../../types/schedule';
 import { AuthButton } from '../auth/AuthButton';
 import { AuthIcon, type IconName } from '../auth/AuthIcon';
 
-const weekdays = {
+export const weekdays = {
   en: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
   th: ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'],
 };

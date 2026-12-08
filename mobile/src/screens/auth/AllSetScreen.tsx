@@ -8,7 +8,7 @@ import type { AuthNavigation } from '../../types/auth';
 const features = [
   { icon: 'calendar', title: 'Your schedule, one view', detail: 'See your events and bookings together.' },
   { icon: 'utensils', title: 'Book in a few taps', detail: 'Find a restaurant and reserve a table — no app hopping.' },
-  { icon: 'sparkles', title: 'Or just ask Chronos', detail: '“Book dinner for two near me at 8.”' },
+  { icon: 'sparkles', title: 'Or just ask Rono', detail: '“Book dinner for two near me at 8.”' },
 ] as const;
 
 export function AllSetScreen({ firstName, navigation }: { firstName: string; navigation: AuthNavigation }) {

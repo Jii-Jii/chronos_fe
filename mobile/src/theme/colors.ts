@@ -15,6 +15,11 @@ export const colors = {
   onDark: '#FFF7F0',
   error: '#9B2F23',
   onPeach: '#45261D',
+  // The Schedule tab: the top area behind Rono, its glow, soft tiles and the end of the next-plan gradient.
+  hero: '#F3D4C2',
+  heroGlow: 'rgba(251, 247, 242, 0.45)',
+  blush: '#F3D4C2',
+  primaryLight: '#9E664D',
   // The 3D chat bubbles (ClayBubble). Their tails are pictures drawn with these colours: design/bubble-tails.swift.
   bubbleTop: '#FFFFFF',
   bubbleBottom: '#F8EADD',
@@ -43,6 +48,9 @@ export const darkColors: typeof colors = {
   darkTop: '#422B22',
   darkBottom: '#261711',
   error: '#FFB4A9',
+  hero: '#3A2820',
+  heroGlow: 'rgba(255, 242, 233, 0.07)',
+  blush: '#4A342A',
   bubbleTop: '#463229',
   bubbleBottom: '#33241D',
   bubbleGlow: 'rgba(255, 226, 204, 0.16)',
