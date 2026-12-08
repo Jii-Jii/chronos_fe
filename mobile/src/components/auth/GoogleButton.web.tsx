@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { themedStyles, usePreferences, useTranslation } from '../../providers/AppPreferences';
+import { themedStyles, usePreferences, useTheme, useTranslation } from '../../providers/AppPreferences';
 import { ApiError } from '../../services/api';
 import { authService } from '../../services/authService';
 import type { AuthProfile } from '../../types/auth';
@@ -13,8 +13,7 @@ type GoogleIdentity = {
   initialize(options: { client_id: string; callback: (response: CredentialResponse) => void }): void;
   renderButton(container: HTMLElement, options: {
     type: 'standard'; shape: 'pill'; theme: GoogleButtonTheme; text: 'continue_with';
-    locale: 'en'; width: number; state: string; click_listener: () => void;
-    size?: 'large'; logo_alignment?: 'center';
+    locale: 'en'; state: string; click_listener: () => void; size: 'large'; width: number; logo_alignment: 'center';
   }): void;
 };
 
@@ -84,9 +83,10 @@ type Props = {
 export function GoogleSignIn(props: Props) {
   const { t } = useTranslation();
   const styles = useStyles();
-  const matchCreateAccount = props.matchCreateAccount === true;
+  const { colors } = useTheme();
   const { preferences } = usePreferences();
   const buttonTheme = preferences.appearance === 'dark' ? 'outline_dark' : 'outline';
+  const buttonBackground = buttonTheme === 'outline_dark' ? '#131314' : '#FFFFFF';
   const button = useRef<HTMLDivElement>(null);
   const buttonRow = useRef<HTMLDivElement>(null);
   const state = useId();
@@ -138,20 +138,18 @@ export function GoogleSignIn(props: Props) {
     loadGoogleIdentity(clientId).then(identity => {
       if (!active) return;
       let renderedWidth = 0;
-      const render = (availableWidth: number) => {
-        // Google caps its standard button at 400px.
-        const width = Math.min(400, Math.floor(availableWidth));
+      observer = new ResizeObserver(([entry]) => {
+        const width = Math.min(400, Math.floor(entry.contentRect.width));
         if (width <= 0 || width === renderedWidth) return;
         renderedWidth = width;
         container.replaceChildren();
         identity.renderButton(container, {
-          type: 'standard', shape: 'pill', theme: buttonTheme, text: 'continue_with', locale: 'en', width, state,
-          size: 'large', ...(matchCreateAccount && { logo_alignment: 'center' }),
+          type: 'standard', shape: 'pill', theme: buttonTheme, text: 'continue_with', locale: 'en', size: 'large', width, state,
+          logo_alignment: 'center',
           click_listener: () => debug('Google button clicked; waiting for callback'),
         });
         setReady(true);
-      };
-      observer = new ResizeObserver(([entry]) => render(entry.contentRect.width));
+      });
       observer.observe(row);
     }).catch(() => {
       debug('Google Identity Services failed to load or render');
@@ -164,7 +162,7 @@ export function GoogleSignIn(props: Props) {
       handlers.delete(state);
       container.replaceChildren();
     };
-  }, [buttonTheme, matchCreateAccount, state]);
+  }, [buttonTheme, state]);
 
   useEffect(() => {
     if (buttonRow.current) {
@@ -183,8 +181,11 @@ export function GoogleSignIn(props: Props) {
       </View>
       {setupError ? <AuthMessage error>{setupError}</AuthMessage> : (
         <View style={styles.buttonRow}>
-          <div ref={buttonRow} className="chronos-google-button" inert={props.disabled || busy}>
-            <div ref={button} />
+          <div ref={buttonRow} className="chronos-google-button" inert={props.disabled || busy}
+            style={{ backgroundColor: buttonBackground, borderColor: colors.border }}>
+            <div className="chronos-google-control">
+              <div ref={button} className="chronos-google-control-content" />
+            </div>
           </div>
           {(!ready || busy) && <ActivityIndicator accessibilityLabel={t('Google sign-in')} />}
         </View>
