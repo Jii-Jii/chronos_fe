@@ -47,12 +47,15 @@ const bookingNote = /^Table for \d+( · .+)?$/;
 
 function toEvent(event: ApiEvent, bookingId?: string, booking?: BookingInfo): ScheduleEvent {
   const start = new Date(event.startTime);
+  const end = new Date(event.endTime);
+  // Midnight right after the start day reads as 24:00, so the end stays later than the start.
+  const midnight = end.getTime() === localDate(dateKey(start), '24:00').getTime();
   return {
     id: event.id,
     title: event.title,
     date: dateKey(start),
     startTime: clock(start),
-    endTime: clock(new Date(event.endTime)),
+    endTime: midnight ? '24:00' : clock(end),
     location: event.location ?? undefined,
     notes: event.description && !bookingNote.test(event.description.trim()) ? event.description : undefined,
     category: event.category,

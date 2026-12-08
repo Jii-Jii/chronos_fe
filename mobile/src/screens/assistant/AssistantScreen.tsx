@@ -312,7 +312,8 @@ function offerSentence(t: Translate, offer: TableOffer, now = new Date()) {
     ? t('Found one! {restaurant} has a {seating} table for {guests} {when} at {time}.', { ...values, seating: t(offer.seating).toLocaleLowerCase() })
     : t('Found one! {restaurant} has a table for {guests} {when} at {time}.', values);
   const request = offer.specialRequest ? ` ${t('I’ll pass on your request: “{request}”.', { request: offer.specialRequest })}` : '';
-  return `${found}${request} ${t('Shall I book it?')}`;
+  const phone = offer.phone ? ` ${t('The restaurant can reach you on {phone}.', { phone: offer.phone })}` : '';
+  return `${found}${request}${phone} ${t('Shall I book it?')}`;
 }
 
 function BubbleButton({ label, outline = false, onPress }: { label: string; outline?: boolean; onPress: () => void }) {

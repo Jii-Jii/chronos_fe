@@ -4,7 +4,7 @@ import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-na
 import { AuthButton } from '../../components/auth/AuthButton';
 import { AppScreen } from '../../components/main/AppScreen';
 import { localDate } from '../../services/events';
-import { dateKey, isValidDate, isValidTime, offsetDays } from '../../services/scheduleDates';
+import { dateKey, formatTime, isValidDate, isValidEndTime, isValidTime, offsetDays } from '../../services/scheduleDates';
 import type { EventDraft, ScheduleEvent } from '../../types/schedule';
 
 function Field({ label, error, locked = false, ...input }: TextInputProps & { label: string; error?: string; locked?: boolean }) {
@@ -57,9 +57,16 @@ export function EventFormScreen({ date, event, saving, saveError, onSave, onBack
   const titleError = title ? undefined : 'Enter a title.';
   // Locked fields keep the booking's own values (a late table can end after midnight), so skip checking them.
   const dateError = locked || isValidDate(eventDate) ? undefined : 'Enter a valid date as YYYY-MM-DD.';
-  const startError = locked || isValidTime(start) ? undefined : 'Use 24-hour time, e.g. 09:00.';
-  const endError = locked ? undefined : !isValidTime(end) ? 'Use 24-hour time, e.g. 17:30.'
-    : !startError && end <= start ? 'End time must be after start time.' : undefined;
+  // A fully typed time that doesn't work is reported at once instead of on saving.
+  const noSuchStart = !locked && start.length === 5 && !isValidTime(start);
+  const noSuchEnd = !locked && end.length === 5 && !isValidEndTime(end);
+  const startError = locked || isValidTime(start) ? undefined
+    : noSuchStart ? 'No such time. Use 00:00–23:59.' : 'Use 24-hour time, e.g. 09:00.';
+  const endTooEarly = !locked && !startError && isValidEndTime(end) && end <= start;
+  const endError = locked ? undefined
+    : noSuchEnd ? 'No such time. Use 00:00–24:00.'
+    : !isValidEndTime(end) ? 'Use 24-hour time, e.g. 17:30.'
+    : endTooEarly ? 'End time must be after start time.' : undefined;
 
   // An event can't be created in, or moved to, the past. An existing event keeps its time, even once it has passed.
   const moved = !event || eventDate !== event.date || start !== event.startTime;
@@ -92,12 +99,12 @@ export function EventFormScreen({ date, event, saving, saveError, onSave, onBack
           error={submitted ? dateError ?? pastDateError : undefined} placeholder="YYYY-MM-DD" autoCapitalize="none" autoCorrect={false} />
         <View style={styles.times}>
           <View style={styles.time}>
-            <Field label={t("Start time (24h)")} value={draft.startTime} onChangeText={text => update('startTime', text)} editable={!saving} locked={locked}
-              error={submitted ? startError ?? pastTimeError : undefined} placeholder="09:00" autoCorrect={false} />
+            <Field label={t("Start time (24h)")} value={draft.startTime} onChangeText={text => update('startTime', formatTime(text))} editable={!saving} locked={locked}
+              error={submitted || noSuchStart ? startError ?? pastTimeError : undefined} placeholder="09:00" inputMode="numeric" selectTextOnFocus />
           </View>
           <View style={styles.time}>
-            <Field label={t("End time (24h)")} value={draft.endTime} onChangeText={text => update('endTime', text)} editable={!saving} locked={locked}
-              error={submitted ? endError : undefined} placeholder="10:00" autoCorrect={false} />
+            <Field label={t("End time (24h)")} value={draft.endTime} onChangeText={text => update('endTime', formatTime(text))} editable={!saving} locked={locked}
+              error={submitted || noSuchEnd || endTooEarly ? endError : undefined} placeholder="10:00" inputMode="numeric" selectTextOnFocus />
           </View>
         </View>
         <Field label={t("Location (optional)")} value={draft.location ?? ''} onChangeText={text => update('location', text)}

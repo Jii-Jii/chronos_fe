@@ -23,12 +23,13 @@ export type PendingAction = {
     partySize?: number;
     seating?: string | null;
     specialRequest?: string | null;
+    guestPhone?: string | null;
   };
 };
 
 /** The table Chronos AI found, shown in the confirm bubble. */
 export type TableOffer = {
-  restaurant: string; date: string; time: string; guests: number; seating?: string; specialRequest?: string;
+  restaurant: string; date: string; time: string; guests: number; seating?: string; specialRequest?: string; phone?: string;
   /** Known when the server sends the start time, so the app can say "today" or "tomorrow". */
   start?: Date;
 };
@@ -39,6 +40,7 @@ export function tableOffer(action: PendingAction, locale?: string): TableOffer |
   const extras = {
     seating: action.details?.seating?.trim() || undefined,
     specialRequest: action.details?.specialRequest?.trim() || undefined,
+    phone: action.details?.guestPhone?.trim() || undefined,
   };
   const { restaurantName, startTime, partySize } = action.details ?? {};
   const start = startTime ? new Date(startTime) : null;

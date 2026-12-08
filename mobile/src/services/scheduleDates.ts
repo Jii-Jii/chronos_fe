@@ -21,8 +21,24 @@ export function isValidDate(key: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(key) && !key.startsWith('0000-') && dateKey(dateFromKey(key)) === key;
 }
 
+/** Turns what is typed into HH:MM, so the colon never has to be typed: "930" becomes "09:30". */
+export function formatTime(text: string) {
+  // "1:" means one o'clock, whatever follows.
+  let digits = /^\d:/.test(text) ? `0${text}` : text;
+  digits = digits.replace(/\D/g, '');
+  // No hour starts with 3 to 9, so that digit is a whole hour.
+  if (/^[3-9]/.test(digits)) digits = `0${digits}`;
+  digits = digits.slice(0, 4);
+  return digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
+}
+
 export function isValidTime(time: string) {
   return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
+}
+
+/** An event may also end at 24:00, the midnight that closes its day. */
+export function isValidEndTime(time: string) {
+  return time === '24:00' || isValidTime(time);
 }
 
 export function offsetDays(key: string, days: number) {
