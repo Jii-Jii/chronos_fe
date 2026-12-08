@@ -1,6 +1,7 @@
 import { themedStyles, useTheme, useTranslation } from '../../providers/AppPreferences';
 import { createContext, useContext, useRef, type ReactNode } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthIcon, type IconName } from '../auth/AuthIcon';
 import { ProfileAvatar } from './ProfileAvatar';
 
@@ -38,15 +39,17 @@ export function HeaderButton({ action, accent = false }: { action?: HeaderAction
   );
 }
 
-export function AppScreen({ title, left, right, showProfile = false, fill = false, startAtEnd = false, scrolls = true, footer, children }: {
+export function AppScreen({ title, left, right, showProfile = false, fill = false, startAtEnd = false, avoidKeyboard = false, scrolls = true, footer, children }: {
   title: string;
   left?: HeaderAction;
   right?: HeaderAction;
   showProfile?: boolean;
   /** Stretch the content to the full height, so children can use flex spacers. */
   fill?: boolean;
-  /** Keep the content scrolled to the bottom, like a conversation. */
+  /** Start at the bottom and stay there while the reader is near the end. */
   startAtEnd?: boolean;
+  /** Avoid keyboard overlap inside the navigator's top safe area. */
+  avoidKeyboard?: boolean;
   /** False for a screen that fits the height and handles up/down swipes itself. The keyboard then covers its
    * lower part instead of squeezing it, so any text field must sit near the top. */
   scrolls?: boolean;
@@ -54,14 +57,23 @@ export function AppScreen({ title, left, right, showProfile = false, fill = fals
   children: ReactNode;
 }) {
   const scroll = useRef<ScrollViewInstance>(null);
+  const atEnd = useRef(true);
+  const { top } = useSafeAreaInsets();
   const styles = useStyles();
   const { t } = useTranslation();
   const headerProfile = useContext(HeaderProfileContext);
   const profile = showProfile ? headerProfile : null;
+
+  function followEnd() {
+    if (atEnd.current) scroll.current?.scrollToEnd({ animated: false });
+  }
+
   return (
     // A ScrollView closes the keyboard on a tap outside a text field by itself; a screen without one does it here.
     // It claims a touch only while the keyboard is up, so it never gets in the way of a child's swipe otherwise.
-    <KeyboardAvoidingView style={styles.fill} behavior={scrolls && Platform.OS === 'ios' ? 'padding' : undefined}
+    <KeyboardAvoidingView style={styles.fill}
+      behavior={scrolls && (Platform.OS === 'ios' || (avoidKeyboard && Platform.OS === 'android')) ? 'padding' : undefined}
+      keyboardVerticalOffset={avoidKeyboard ? top : 0}
       onStartShouldSetResponder={() => !scrolls && Keyboard.isVisible()} onResponderRelease={() => Keyboard.dismiss()}>
       <View style={styles.header}>
         <HeaderButton action={left} />
@@ -77,7 +89,12 @@ export function AppScreen({ title, left, right, showProfile = false, fill = fals
       </View>
       {scrolls ? (
         <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" style={styles.fill} contentContainerStyle={[styles.content, fill && styles.grow]}
-          onContentSizeChange={startAtEnd ? () => scroll.current?.scrollToEnd({ animated: false }) : undefined}>
+          onLayout={startAtEnd ? followEnd : undefined}
+          onContentSizeChange={startAtEnd ? followEnd : undefined}
+          scrollEventThrottle={startAtEnd ? 16 : undefined}
+          onScroll={startAtEnd ? ({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+            atEnd.current = contentSize.height - contentOffset.y - layoutMeasurement.height <= 24;
+          } : undefined}>
           {children}
         </ScrollView>
       ) : <View style={[styles.fill, styles.content, styles.fixed]}>{children}</View>}

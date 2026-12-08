@@ -47,6 +47,14 @@
       ],
       "expo-notifications"
     ],
-    "backgroundColor": "#F4EAE1"
+    "backgroundColor": "#F4EAE1",
+    "extra": {
+      "expo-navigation-bar": {
+        "enforceContrast": false
+      },
+      "eas": {
+        "projectId": "06a5be64-834e-4ee1-99f7-4fe604a66346"
+      }
+    }
   }
 }

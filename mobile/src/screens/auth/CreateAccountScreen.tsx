@@ -1,6 +1,6 @@
 import { useTheme, useTranslation } from '../../providers/AppPreferences';
 import { useState } from 'react';
-import { Keyboard, View } from 'react-native';
+import { Keyboard, Platform, View } from 'react-native';
 import { AuthButton } from '../../components/auth/AuthButton';
 import { AuthInput } from '../../components/auth/AuthInput';
 import { AuthCheckbox, AuthLayout, AuthLink, AuthMessage, Heading, authStyles } from '../../components/auth/AuthLayout';
@@ -8,6 +8,7 @@ import { GoogleSignIn } from '../../components/auth/GoogleButton';
 import { PasswordInput } from '../../components/auth/PasswordInput';
 import { PasswordRules } from '../../components/auth/PasswordRules';
 import { authError, authService } from '../../services/authService';
+import { canUseBrowserGoogleSignIn } from '../../services/googleSignIn';
 import type { AuthNavigation } from '../../types/auth';
 
 export function CreateAccountScreen({ navigation }: { navigation: AuthNavigation }) {
@@ -19,9 +20,10 @@ export function CreateAccountScreen({ navigation }: { navigation: AuthNavigation
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   async function submit() {
-    if (busy) return;
+    if (busy || googleBusy) return;
     setBusy(true);
     setError('');
     try {
@@ -37,7 +39,8 @@ export function CreateAccountScreen({ navigation }: { navigation: AuthNavigation
 
   return (
     <AuthLayout onBack={navigation.back} footer={
-      <AuthLink before={t("Already have an account?")} label={t("Sign in")} onPress={navigation.toSignIn} />
+      <AuthLink before={t("Already have an account?")} label={t("Sign in")}
+        disabled={googleBusy && canUseBrowserGoogleSignIn()} onPress={navigation.toSignIn} />
     }>
       <View style={authStyles.group}>
         <Heading title={t("Create your account")}>{t("One place for your calendar and your restaurant bookings.")}</Heading>
@@ -54,9 +57,14 @@ export function CreateAccountScreen({ navigation }: { navigation: AuthNavigation
         </View>
         <AuthCheckbox checked={agreed} onChange={value => { setAgreed(value); setError(''); }} disabled={busy}>{t("I agree to the Terms of Service and Privacy Policy")}</AuthCheckbox>
         {error !== '' && <AuthMessage error>{error}</AuthMessage>}
-        <AuthButton label={t(busy ? 'Creating account…' : 'Create account')} onPress={submit} disabled={busy} />
-        <GoogleSignIn disabled={busy} onError={setError}
-          onSignedIn={profile => { Keyboard.dismiss(); navigation.reset({ name: 'AllSet', firstName: profile.name.split(/\s+/)[0] }); }} />
+        <AuthButton label={t(busy ? 'Creating account…' : 'Create account')} onPress={submit} disabled={busy || googleBusy} />
+        <GoogleSignIn matchCreateAccount disabled={busy} onBusyChange={setGoogleBusy} onError={setError}
+          onSignedIn={profile => {
+            Keyboard.dismiss();
+            navigation.reset(Platform.OS === 'web' || canUseBrowserGoogleSignIn()
+              ? { name: 'Main' }
+              : { name: 'AllSet', firstName: profile.name.split(/\s+/)[0] });
+          }} />
       </View>
     </AuthLayout>
   );

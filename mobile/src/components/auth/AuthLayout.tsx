@@ -54,13 +54,16 @@ export function Heading({ title, children, center = false, dark = false }: {
   );
 }
 
-export function AuthLink({ before, label, onPress }: { before?: string; label: string; onPress: () => void }) {
+export function AuthLink({ before, label, onPress, disabled = false }: {
+  before?: string; label: string; onPress: () => void; disabled?: boolean;
+}) {
   const styles = useStyles();
   const { typography } = useTheme();
   return (
     <Text style={[typography.small, styles.centerText]}>
       {before && before + ' '}
-      <Text accessibilityRole="link" onPress={onPress} style={typography.strong}>{label}</Text>
+      <Text accessibilityRole="link" accessibilityState={{ disabled }} onPress={disabled ? undefined : onPress}
+        style={[typography.strong, disabled && { opacity: 0.65 }]}>{label}</Text>
     </Text>
   );
 }

@@ -7,6 +7,7 @@ import { AuthCheckbox, AuthLayout, AuthLink, AuthMessage, Heading, authStyles } 
 import { GoogleSignIn } from '../../components/auth/GoogleButton';
 import { PasswordInput } from '../../components/auth/PasswordInput';
 import { authError, authService } from '../../services/authService';
+import { canUseBrowserGoogleSignIn } from '../../services/googleSignIn';
 import type { AuthNavigation } from '../../types/auth';
 
 export function SignInScreen({ navigation }: { navigation: AuthNavigation }) {
@@ -17,15 +18,21 @@ export function SignInScreen({ navigation }: { navigation: AuthNavigation }) {
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const browserSignInPending = googleBusy && canUseBrowserGoogleSignIn();
+
+  function enterApp() {
+    Keyboard.dismiss();
+    navigation.reset({ name: 'Main' });
+  }
 
   async function submit() {
-    if (busy) return;
+    if (busy || googleBusy) return;
     setBusy(true);
     setError('');
     try {
       await authService.signIn(email, password, remember);
-      Keyboard.dismiss();
-      navigation.reset({ name: 'Main' });
+      enterApp();
     } catch (reason) {
       setError(authError(reason));
     } finally {
@@ -35,7 +42,8 @@ export function SignInScreen({ navigation }: { navigation: AuthNavigation }) {
 
   return (
     <AuthLayout onBack={navigation.back} showBrand footer={
-      <AuthLink before={t("Don’t have an account?")} label={t("Create one")} onPress={() => navigation.push({ name: 'CreateAccount' })} />
+      <AuthLink before={t("Don’t have an account?")} label={t("Create one")} disabled={browserSignInPending}
+        onPress={() => navigation.push({ name: 'CreateAccount' })} />
     }>
       <View style={authStyles.group}>
         <Heading title={t("Welcome back")}>{t("Sign in to pick up your schedule, bookings and conversations right where you left off.")}</Heading>
@@ -47,12 +55,12 @@ export function SignInScreen({ navigation }: { navigation: AuthNavigation }) {
           autoComplete={remember ? 'current-password' : 'off'} onSubmitEditing={submit} editable={!busy} />
         <View style={authStyles.row}>
           <AuthCheckbox checked={remember} onChange={setRemember}>{t("Remember me")}</AuthCheckbox>
-          <AuthLink label={t("Forgot password?")} onPress={() => navigation.push({ name: 'ForgotPassword', email })} />
+          <AuthLink label={t("Forgot password?")} disabled={browserSignInPending}
+            onPress={() => navigation.push({ name: 'ForgotPassword', email })} />
         </View>
         {error !== '' && <AuthMessage error>{error}</AuthMessage>}
-        <AuthButton label={t(busy ? 'Signing in…' : 'Sign in')} onPress={submit} disabled={busy} />
-        <GoogleSignIn disabled={busy} onError={setError}
-          onSignedIn={() => { Keyboard.dismiss(); navigation.reset({ name: 'Main' }); }} />
+        <AuthButton label={t(busy ? 'Signing in…' : 'Sign in')} onPress={submit} disabled={busy || googleBusy} />
+        <GoogleSignIn disabled={busy} onBusyChange={setGoogleBusy} onError={setError} onSignedIn={enterApp} />
       </View>
     </AuthLayout>
   );

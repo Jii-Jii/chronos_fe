@@ -65,9 +65,10 @@ type Options = {
   /** Send the session token (default). Off for sign-in, register and password reset. */
   auth?: boolean;
   timeoutMs?: number;
+  onStatus?: (status: number) => void;
 };
 
-export async function api<T>(path: string, { method = 'GET', body, form, query, auth = true, timeoutMs = 15000 }: Options = {}): Promise<T> {
+export async function api<T>(path: string, { method = 'GET', body, form, query, auth = true, timeoutMs = 15000, onStatus }: Options = {}): Promise<T> {
   const search = Object.entries(query ?? {})
     .filter(([, value]) => value !== undefined && value !== '')
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
@@ -86,11 +87,13 @@ export async function api<T>(path: string, { method = 'GET', body, form, query, 
       body: form ?? (body === undefined ? undefined : JSON.stringify(body)),
     });
   } catch {
+    onStatus?.(0);
     throw new ApiError(0, 'Can’t reach the server. Check your connection and try again.');
   } finally {
     clearTimeout(timer);
   }
 
+  onStatus?.(response.status);
   const data: unknown = await response.json().catch(() => null);
   if (response.ok) return data as T;
 

@@ -1,0 +1,20 @@
+.chronos-google-button {
+  width: 100%;
+  height: 58px;
+  box-sizing: border-box;
+  border: 1px solid;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+}
+
+.chronos-google-control-content {
+  /* Hide the embedded pill outline while preserving its hit area. */
+  mask: linear-gradient(#000, #000) center / calc(100% - 24px) calc(100% - 16px) no-repeat;
+}
+
+.chronos-google-control:focus-within {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+  border-radius: 18px;
+}
