@@ -1,6 +1,7 @@
 import {
   themedStyles,
   useTheme,
+  usePreferences,
   useTranslation,
 } from '../providers/AppPreferences';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -37,6 +38,7 @@ import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { errorMessage } from '../services/api';
 import { cancelBooking, loadBookings, type MyBooking } from '../services/bookings';
 import { authService, avatarImage } from '../services/authService';
+import { clearReminders, syncReminders } from '../services/reminders';
 import {
   SoldOutError,
   bookTable,
@@ -151,7 +153,8 @@ export function MainNavigator({
   onSignOut: () => void;
 }) {
   const styles = useStyles();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const { preferences: { reminders } } = usePreferences();
   const [profile, setProfile] = useState(initialProfile);
   const [destination, setDestination] = useState<Tab>('schedule');
   const [settings, setSettings] = useState(false);
@@ -191,6 +194,15 @@ export function MainNavigator({
       active = false;
     };
   }, [loadAttempt]);
+
+  // Keep the phone's reminders in step with the schedule: every create, edit, delete or booking changes `events`.
+  useEffect(() => {
+    if (!events) return;
+    if (reminders) void syncReminders(events, t);
+    else void clearReminders();
+    // `t` changes on every render; the language is what changes the wording.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events, reminders, language]);
 
   const bookingsOpen = destination === 'restaurant' && dining.name === 'bookings';
   useEffect(() => {

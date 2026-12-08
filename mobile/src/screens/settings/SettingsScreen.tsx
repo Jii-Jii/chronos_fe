@@ -1,8 +1,10 @@
 import { themedStyles, usePreferences, useTheme, useTranslation } from '../../providers/AppPreferences';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import appConfig from '../../../app.json';
 import { AuthIcon } from '../../components/auth/AuthIcon';
 import { AppScreen, type HeaderAction } from '../../components/main/AppScreen';
+import { enableReminders } from '../../services/reminders';
 import { spacing } from '../../theme/spacing';
 import type { AuthProfile } from '../../types/auth';
 
@@ -17,6 +19,20 @@ export function SettingsScreen({ profile, menuAction, onBack, onEditProfile }: {
   const { colors } = useTheme();
   const styles = useStyles();
   const { typography } = useTheme();
+  const [remindersBlocked, setRemindersBlocked] = useState(false);
+
+  async function toggleReminders(on: boolean) {
+    if (!on) {
+      setRemindersBlocked(false);
+      setPreferences({ reminders: false });
+      return;
+    }
+    // Turning reminders on asks the phone for permission to show notifications.
+    const allowed = await enableReminders();
+    setRemindersBlocked(!allowed);
+    setPreferences({ reminders: allowed });
+  }
+
   return (
     <AppScreen title={t("Settings")} left={{ label: 'Go back', icon: 'back', onPress: onBack }} right={menuAction}>
       <View style={styles.section}>
@@ -43,12 +59,13 @@ export function SettingsScreen({ profile, menuAction, onBack, onEditProfile }: {
         <View style={styles.card}>
           <View style={styles.copy}>
             <Text style={styles.label}>{t('Schedule reminders')}</Text>
-            <Text style={typography.small}>{t('Saves your preference only. Chronos does not send reminders yet.')}</Text>
+            <Text style={typography.small}>{t('A notification 1 hour before an event or a table booking.')}</Text>
           </View>
           <Switch accessibilityLabel={t('Schedule reminders')} value={preferences.reminders}
-            onValueChange={reminders => setPreferences({ reminders })}
+            onValueChange={value => void toggleReminders(value)}
             trackColor={{ false: colors.border, true: colors.primary }} thumbColor={colors.onDark} />
         </View>
+        {remindersBlocked && <Text accessibilityRole="alert" style={styles.error}>{t('Notifications are blocked. Allow them for Chronos in your phone settings.')}</Text>}
       </View>
       <View style={styles.section}>
         <Text accessibilityRole="header" style={styles.heading}>{t('Language')}</Text>

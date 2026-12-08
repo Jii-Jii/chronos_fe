@@ -44,7 +44,8 @@
           "microphonePermission": "Chronos uses the microphone so you can talk to Chronos AI.",
           "speechRecognitionPermission": "Chronos turns what you say into text for Chronos AI."
         }
-      ]
+      ],
+      "expo-notifications"
     ],
     "backgroundColor": "#F4EAE1"
   }

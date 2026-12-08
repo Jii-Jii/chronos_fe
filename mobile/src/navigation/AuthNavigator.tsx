@@ -12,6 +12,7 @@ import { SignInScreen } from '../screens/auth/SignInScreen';
 import { SplashScreen } from '../screens/auth/SplashScreen';
 import { WelcomeScreen } from '../screens/auth/WelcomeScreen';
 import { authService } from '../services/authService';
+import { clearReminders } from '../services/reminders';
 import { usePreferences, useTheme } from '../providers/AppPreferences';
 import type { AuthNavigation, AuthProfile, AuthRoute } from '../types/auth';
 import { MainNavigator } from './MainNavigator';
@@ -63,10 +64,14 @@ export function AuthNavigator() {
   }, [openReset]);
 
   // The server stopped accepting the token (expired after 7 days, or signed out everywhere).
-  useEffect(() => authService.onSessionExpired(() => setStack([{ name: 'Welcome' }, { name: 'SignIn' }])), []);
+  useEffect(() => authService.onSessionExpired(() => {
+    void clearReminders();
+    setStack([{ name: 'Welcome' }, { name: 'SignIn' }]);
+  }), []);
 
   function signOut() {
     authService.signOut();
+    void clearReminders();
     setStack([{ name: 'Welcome' }]);
   }
   const back = useCallback(() => {
