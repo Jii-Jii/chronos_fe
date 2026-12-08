@@ -14,6 +14,7 @@ export const colors = {
   darkBottom: '#4D2B21',
   onDark: '#FFF7F0',
   error: '#9B2F23',
+  success: '#3F6B3A',
   onPeach: '#45261D',
   // The Schedule tab: the top area behind Rono, its glow, soft tiles and the end of the next-plan gradient.
   hero: '#F3D4C2',
@@ -48,6 +49,7 @@ export const darkColors: typeof colors = {
   darkTop: '#422B22',
   darkBottom: '#261711',
   error: '#FFB4A9',
+  success: '#B5D8A8',
   hero: '#3A2820',
   heroGlow: 'rgba(255, 242, 233, 0.07)',
   blush: '#4A342A',

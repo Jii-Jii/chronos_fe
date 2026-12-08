@@ -4,6 +4,7 @@ import { Keyboard, View } from 'react-native';
 import { AuthButton } from '../../components/auth/AuthButton';
 import { AuthLayout, AuthLink, AuthMessage, Heading, IconTile, authStyles } from '../../components/auth/AuthLayout';
 import { PasswordInput } from '../../components/auth/PasswordInput';
+import { PasswordRules } from '../../components/auth/PasswordRules';
 import { authError, authService } from '../../services/authService';
 import type { AuthNavigation } from '../../types/auth';
 
@@ -62,7 +63,7 @@ export function ResetPasswordScreen({ token, navigation }: { token: string; navi
           <PasswordInput label={t("New password")} value={password} onChangeText={text => { setPassword(text); setError(''); }}
             placeholder="••••••••••" placeholderTextColor={colors.placeholder} hidePlaceholderOnFocus
             autoComplete="new-password" editable={!saving} />
-          <AuthMessage>{t("At least 8 characters, with a number.")}</AuthMessage>
+          <PasswordRules password={password} />
         </View>
         <PasswordInput label={t("Confirm new password")} value={confirm} onChangeText={text => { setConfirm(text); setError(''); }}
           placeholder="••••••••••" placeholderTextColor={colors.placeholder} hidePlaceholderOnFocus

@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import type { AuthProfile } from '../types/auth';
 import { ApiError, api, apiUrl, authHeaders, clearToken, errorMessage, hasToken, loadToken, setSessionExpiredHandler, setToken } from './api';
+import { passwordRules } from './passwordRules';
 
 type ApiUser = { name: string | null; email: string; hasPassword?: boolean; avatarUrl?: string | null };
 
@@ -26,9 +27,10 @@ function normalizeEmail(email: string) {
 }
 
 function checkPassword(password: string) {
-  if (password.length < 8 || !/\d/.test(password)) {
-    throw new Error('Use at least 8 characters, including a number.');
+  if (!passwordRules.every(rule => rule.met(password))) {
+    throw new Error('Your password doesn’t meet all the rules yet.');
   }
+  if (password.length > 128) throw new Error('Use at most 128 characters.');
 }
 
 const firstName = (profile: AuthProfile) => profile.name.split(/\s+/)[0];

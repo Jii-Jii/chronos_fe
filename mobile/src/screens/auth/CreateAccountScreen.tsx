@@ -6,6 +6,7 @@ import { AuthInput } from '../../components/auth/AuthInput';
 import { AuthCheckbox, AuthLayout, AuthLink, AuthMessage, Heading, authStyles } from '../../components/auth/AuthLayout';
 import { GoogleSignIn } from '../../components/auth/GoogleButton';
 import { PasswordInput } from '../../components/auth/PasswordInput';
+import { PasswordRules } from '../../components/auth/PasswordRules';
 import { authError, authService } from '../../services/authService';
 import type { AuthNavigation } from '../../types/auth';
 
@@ -40,18 +41,18 @@ export function CreateAccountScreen({ navigation }: { navigation: AuthNavigation
     }>
       <View style={authStyles.group}>
         <Heading title={t("Create your account")}>{t("One place for your calendar and your restaurant bookings.")}</Heading>
-        <AuthInput label={t("Full name")} icon="user" value={name} onChangeText={setName}
+        <AuthInput label={t("Full name")} icon="user" value={name} onChangeText={text => { setName(text); setError(''); }}
           placeholder="Maya Chen" placeholderTextColor={colors.placeholder} hidePlaceholderOnFocus
           autoComplete="name" autoCapitalize="words" />
-        <AuthInput label={t("Email")} icon="mail" value={email} onChangeText={setEmail} placeholder="maya@chronosapp.io"
+        <AuthInput label={t("Email")} icon="mail" value={email} onChangeText={text => { setEmail(text); setError(''); }} placeholder="maya@chronosapp.io"
           placeholderTextColor={colors.placeholder} hidePlaceholderOnFocus
           inputMode="email" autoCapitalize="none" autoCorrect={false} autoComplete="email" />
         <View style={authStyles.actions}>
-          <PasswordInput value={password} onChangeText={setPassword}
+          <PasswordInput value={password} onChangeText={text => { setPassword(text); setError(''); }}
             placeholder="••••••••••" placeholderTextColor={colors.placeholder} hidePlaceholderOnFocus autoComplete="new-password" />
-          <AuthMessage>{t("At least 8 characters, with a number.")}</AuthMessage>
+          <PasswordRules password={password} />
         </View>
-        <AuthCheckbox checked={agreed} onChange={setAgreed} disabled={busy}>{t("I agree to the Terms of Service and Privacy Policy")}</AuthCheckbox>
+        <AuthCheckbox checked={agreed} onChange={value => { setAgreed(value); setError(''); }} disabled={busy}>{t("I agree to the Terms of Service and Privacy Policy")}</AuthCheckbox>
         {error !== '' && <AuthMessage error>{error}</AuthMessage>}
         <AuthButton label={t(busy ? 'Creating account…' : 'Create account')} onPress={submit} disabled={busy} />
         <GoogleSignIn disabled={busy} onError={setError}

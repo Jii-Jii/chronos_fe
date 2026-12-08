@@ -1,7 +1,6 @@
 import { themedStyles, useTranslation } from '../../providers/AppPreferences';
 import { useRef, useState } from 'react';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
-import { launchImageLibraryAsync } from 'expo-image-picker';
 import { AuthButton } from '../../components/auth/AuthButton';
 import { AuthInput } from '../../components/auth/AuthInput';
 import { PasswordInput } from '../../components/auth/PasswordInput';
@@ -20,41 +19,20 @@ export function EditProfileScreen({ profile, onBack, onSave }: {
   const styles = useStyles();
   const [name, setName] = useState(profile?.name ?? '');
   const [email, setEmail] = useState(profile?.email ?? '');
-  const [draftPhoto, setDraftPhoto] = useState<string>();
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState<'picking' | 'saving' | null>(null);
+  const [busy, setBusy] = useState<'saving' | null>(null);
   const [error, setError] = useState('');
   const working = useRef(false);
-  const photo = draftPhoto ? { uri: draftPhoto } : avatarImage(profile);
   // Google-only accounts have no password and cannot change their email.
   const canChangeEmail = profile?.hasPassword !== false;
   const emailChanged = email.trim().toLowerCase() !== (profile?.email ?? '').toLowerCase();
-
-  async function pickPhoto() {
-    if (working.current) return;
-    working.current = true;
-    setBusy('picking');
-    Keyboard.dismiss();
-    try {
-      const result = await launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
-      if (!result.canceled) {
-        setDraftPhoto(result.assets[0].uri);
-        setError('');
-      }
-    } catch {
-      setError('Couldn’t open your photo library. Try again.');
-    } finally {
-      working.current = false;
-      setBusy(null);
-    }
-  }
 
   async function save() {
     if (working.current) return;
     working.current = true;
     setBusy('saving');
     try {
-      await onSave(name, email, draftPhoto, emailChanged ? password : undefined);
+      await onSave(name, email, undefined, emailChanged ? password : undefined);
     } catch (reason) {
       setError(authError(reason));
     } finally {
@@ -66,8 +44,7 @@ export function EditProfileScreen({ profile, onBack, onSave }: {
   return (
     <AppScreen title={t('Edit Profile')} left={{ label: 'Go back', icon: 'back', onPress: onBack, disabled: !!busy }}>
       <View style={styles.photo}>
-        <ProfileAvatar name={name.trim() || profile?.name || ''} image={photo} />
-        <AuthButton label={t(photo ? 'Replace photo' : 'Add photo')} variant="outline" onPress={pickPhoto} disabled={!!busy} />
+        <ProfileAvatar name={name.trim() || profile?.name || ''} image={avatarImage(profile)} />
       </View>
       <AuthInput label={t("Display name")} icon="user" value={name} onChangeText={text => { setName(text); setError(''); }}
         editable={!busy} autoCapitalize="words" autoComplete="name" />
@@ -92,5 +69,5 @@ export function EditProfileScreen({ profile, onBack, onSave }: {
 const useStyles = themedStyles((colors, typography) => StyleSheet.create({
   error: { ...typography.small, color: colors.error, marginTop: -spacing.xs },
   hint: { ...typography.small, marginTop: -spacing.xs },
-  photo: { alignItems: 'center', gap: spacing.sm },
+  photo: { alignItems: 'center' },
 }));

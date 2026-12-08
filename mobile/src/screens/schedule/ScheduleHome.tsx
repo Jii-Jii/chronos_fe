@@ -43,6 +43,8 @@ export function ScheduleHome({ selected, events, eventsByDate, loadFailed, onRet
   const free = events !== null && agenda.length === 0;
   // The plan shown large: what is on now or next today, or the first one of a later day.
   const next = selected === today ? agenda.find(event => event.endTime > time) : selected > today ? agenda[0] : undefined;
+  // The large one leads the list. Once it ends it is no longer `next`, so it drops back into time order.
+  const listed = next ? [next, ...agenda.filter(event => event !== next)] : agenda;
   const says = events === null ? '' : free ? t('Zzz…') : selected === today
     ? t(agenda.length === 1 ? '{count} plan today' : '{count} plans today', { count: agenda.length })
     : t(agenda.length === 1 ? '{count} plan' : '{count} plans', { count: agenda.length });
@@ -106,9 +108,11 @@ export function ScheduleHome({ selected, events, eventsByDate, loadFailed, onRet
                 <Text style={styles.addText}>{t('Add')}</Text>
               </Pressable>
             </View>
-            {agenda.map(event => event === next
+            {listed.map(event => event === next
               ? <NextPlan key={event.id} event={event} label={countdown(t, event, selected === today, time)} onPress={() => onOpen(event)} />
-              : <PlanRow key={event.id} event={event} done={selected < today || (selected === today && event.endTime <= time)} onPress={() => onOpen(event)} />)}
+              : <PlanRow key={event.id} event={event} done={selected < today || (selected === today && event.endTime <= time)}
+                  // Only one plan is shown large, so any other that is also on says so.
+                  now={selected === today && event.startTime <= time && event.endTime > time} onPress={() => onOpen(event)} />)}
           </View>
         )}
       </ScrollView>
@@ -171,7 +175,7 @@ function planIcon(event: ScheduleEvent): IconName {
   return event.category === 'FLIGHT' ? 'plane' : 'calendarClock';
 }
 
-function PlanRow({ event, done, onPress }: { event: ScheduleEvent; done: boolean; onPress: () => void }) {
+function PlanRow({ event, done, now, onPress }: { event: ScheduleEvent; done: boolean; now: boolean; onPress: () => void }) {
   const { t } = useTranslation();
   const styles = useStyles();
   const where = details(t, event);
@@ -181,7 +185,10 @@ function PlanRow({ event, done, onPress }: { event: ScheduleEvent; done: boolean
         <AuthIcon name={planIcon(event)} size={20} />
       </View>
       <View style={styles.planCopy}>
-        <Text style={styles.planTitle} numberOfLines={1}>{event.title}</Text>
+        <View style={styles.planName}>
+          <Text style={[styles.planTitle, styles.planTitleText]} numberOfLines={1}>{event.title}</Text>
+          {now && <Text style={styles.nowTag}>{t('Now')}</Text>}
+        </View>
         {!!where && <Text style={styles.planWhere} numberOfLines={1}>{where}</Text>}
       </View>
       <Text style={styles.planTime}>{event.startTime}</Text>
@@ -305,7 +312,11 @@ const useStyles = themedStyles((colors, typography) => StyleSheet.create({
   done: { opacity: 0.6 },
   planIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.blush },
   planCopy: { flex: 1, gap: 1 },
+  planName: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   planTitle: { color: colors.ink, fontSize: 15, lineHeight: 22, fontWeight: '700' },
+  // A long title is cut short rather than pushing the tag away.
+  planTitleText: { flexShrink: 1 },
+  nowTag: { flexShrink: 0, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 1, borderRadius: 8, backgroundColor: colors.primary, color: colors.onDark, fontSize: 11, lineHeight: 16, fontWeight: '700' },
   planWhere: { color: colors.muted, fontSize: 14, lineHeight: 20, fontWeight: '600' },
   planTime: { color: colors.muted, fontSize: 15, lineHeight: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
   freeDay: { marginTop: 36, paddingHorizontal: 24, gap: 8, alignItems: 'center' },

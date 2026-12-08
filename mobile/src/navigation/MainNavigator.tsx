@@ -170,7 +170,6 @@ export function MainNavigator({
   const [dining, setDining] = useState<DiningRoute>({ name: 'dining' });
   const [chatHistory, setChatHistory] = useState(false);
   const [bookingError, setBookingError] = useState('');
-  const [favorites, setFavorites] = useState<string[]>([]);
   // The user's table bookings, loaded each time My bookings opens. `items` stays while a reload runs.
   const [bookings, setBookings] = useState<{ items: MyBooking[] | null; error: string }>({ items: null, error: '' });
   const [bookingsAttempt, setBookingsAttempt] = useState(0);
@@ -526,17 +525,11 @@ export function MainNavigator({
     }
   }
 
-  function toggleFavorite(id: string) {
-    setFavorites(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
-  }
-
   function diningScreen() {
     if (dining.name === 'dining') {
       return (
         <DiningScreen
           menuAction={menuAction}
-          favorites={favorites}
-          onFavorite={restaurant => toggleFavorite(restaurant.id)}
           onBookings={openBookings}
           onOpen={restaurant => setDining({ name: 'detail', restaurant })}
           onReserve={(restaurant, date, time) =>
@@ -582,8 +575,6 @@ export function MainNavigator({
         <RestaurantDetailScreen
           restaurant={restaurant}
           back={backAction}
-          favorite={favorites.includes(restaurant.id)}
-          onFavorite={() => toggleFavorite(restaurant.id)}
           onReserve={() => startBooking(restaurant, 'detail')}
           onReviews={() => setDining({ name: 'reviews', restaurant })}
         />

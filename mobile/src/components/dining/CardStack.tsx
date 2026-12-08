@@ -23,12 +23,10 @@ const nativeDriver = Platform.OS !== 'web';
 // The restaurant in front when the stack was last shown, so opening one and coming back keeps your place.
 let lastFront = '';
 
-export function CardStack({ restaurants, times, favorites, onFavorite, onOpen, onReserve }: {
+export function CardStack({ restaurants, times, onOpen, onReserve }: {
   restaurants: Restaurant[];
   /** The free times shown on a restaurant's card. */
   times: (restaurant: Restaurant) => string[];
-  favorites: string[];
-  onFavorite: (restaurant: Restaurant) => void;
   onOpen: (restaurant: Restaurant) => void;
   onReserve: (restaurant: Restaurant, time: string) => void;
 }) {
@@ -111,8 +109,7 @@ export function CardStack({ restaurants, times, favorites, onFavorite, onOpen, o
             const restaurant = restaurants[at(index)];
             return (
               <Card key={index} index={index} top={CARD_TOP - lift} position={position} active={index === front} restaurant={restaurant}
-                times={times(restaurant)} favorite={favorites.includes(restaurant.id)}
-                onFavorite={press(() => onFavorite(restaurant))} onOpen={press(() => onOpen(restaurant))}
+                times={times(restaurant)} onOpen={press(() => onOpen(restaurant))}
                 onReserve={time => press(() => onReserve(restaurant, time))()} />
             );
           })}
@@ -134,7 +131,7 @@ export function CardStack({ restaurants, times, favorites, onFavorite, onOpen, o
   );
 }
 
-function Card({ index, top, position, active, restaurant, times, favorite, onFavorite, onOpen, onReserve }: {
+function Card({ index, top, position, active, restaurant, times, onOpen, onReserve }: {
   /** This card's place in the loop, and where the stack is now. */
   index: number;
   /** Where the front card sits in the stack. */
@@ -144,8 +141,6 @@ function Card({ index, top, position, active, restaurant, times, favorite, onFav
   active: boolean;
   restaurant: Restaurant;
   times: string[];
-  favorite: boolean;
-  onFavorite: () => void;
   onOpen: () => void;
   onReserve: (time: string) => void;
 }) {
@@ -190,13 +185,8 @@ function Card({ index, top, position, active, restaurant, times, favorite, onFav
             </Pressable>
           ))}
         </View>
-        <Animated.View pointerEvents={buttons} style={[styles.badges, { opacity: motion.badges }]}>
+        <Animated.View pointerEvents="none" style={[styles.badges, { opacity: motion.badges }]}>
           <Text style={[styles.pill, styles.rating]}>★ {restaurant.rating}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={t(favorite ? 'Remove favorite' : 'Add favorite')}
-            accessibilityState={{ selected: favorite }} onPress={onFavorite}
-            style={({ pressed }) => [styles.heart, pressed && styles.pressed]}>
-            <Text style={styles.heartText}>{favorite ? '♥' : '♡'}</Text>
-          </Pressable>
         </Animated.View>
       </View>
     </Animated.View>
@@ -222,10 +212,8 @@ const useStyles = themedStyles((colors, typography) => StyleSheet.create({
   time: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: colors.cream },
   timeText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
   pill: { color: colors.ink, backgroundColor: colors.surface, overflow: 'hidden', fontSize: 13, lineHeight: 19, fontWeight: '700' },
-  badges: { position: 'absolute', top: 12, left: 14, right: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  badges: { position: 'absolute', top: 12, left: 14, right: 14, flexDirection: 'row', alignItems: 'flex-start' },
   rating: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 15 },
-  heart: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  heartText: { color: colors.ink, fontSize: 20, lineHeight: 24 },
   position: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, minHeight: 36, alignSelf: 'center', paddingHorizontal: 12 },
   dots: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.tan },

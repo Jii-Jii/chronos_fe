@@ -52,10 +52,8 @@ function RestaurantLabel({ restaurant }: { restaurant: Restaurant }) {
   );
 }
 
-export function DiningScreen({ menuAction, favorites, onFavorite, onBookings, onOpen, onReserve }: {
+export function DiningScreen({ menuAction, onBookings, onOpen, onReserve }: {
   menuAction: HeaderAction;
-  favorites: string[];
-  onFavorite: (restaurant: Restaurant) => void;
   onBookings: () => void;
   onOpen: (restaurant: Restaurant) => void;
   onReserve: (restaurant: Restaurant, date: string, time: string) => void;
@@ -179,17 +177,15 @@ export function DiningScreen({ menuAction, favorites, onFavorite, onBookings, on
       )}
       {visible.length > 0 && (
         // A new search or filter starts the stack afresh.
-        <CardStack key={`${searchKey}|${chosen}`} restaurants={visible} times={times} favorites={favorites} onFavorite={onFavorite}
+        <CardStack key={`${searchKey}|${chosen}`} restaurants={visible} times={times}
           onOpen={onOpen} onReserve={(restaurant, time) => onReserve(restaurant, date, time)} />
       )}
     </AppScreen>
   );
 }
 
-export function RestaurantDetailScreen({ restaurant, favorite, onFavorite, onReserve, onReviews, back }: {
+export function RestaurantDetailScreen({ restaurant, onReserve, onReviews, back }: {
   restaurant: Restaurant;
-  favorite: boolean;
-  onFavorite: () => void;
   onReserve: () => void;
   onReviews: () => void;
   back: HeaderAction;
@@ -203,12 +199,6 @@ export function RestaurantDetailScreen({ restaurant, favorite, onFavorite, onRes
         <RestaurantImage restaurant={restaurant} style={styles.heroImage} />
         <View pointerEvents="box-none" style={styles.heroActions}>
           <HeaderButton action={back} />
-          <HeaderButton action={{
-            label: favorite ? 'Remove favorite' : 'Add favorite',
-            symbol: favorite ? '♥' : '♡',
-            selected: favorite,
-            onPress: onFavorite,
-          }} />
         </View>
       </View>
       <View style={styles.stack}>
