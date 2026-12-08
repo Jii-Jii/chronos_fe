@@ -1,8 +1,14 @@
+import { isRunningInExpoGo } from 'expo';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Platform, TurboModuleRegistry } from 'react-native';
 
+export function canUseBrowserGoogleSignIn() {
+  return Platform.OS === 'android' && !canUseNativeGoogleSignIn();
+}
+
 export function canUseNativeGoogleSignIn() {
-  return Constants.executionEnvironment !== ExecutionEnvironment.StoreClient
+  return !isRunningInExpoGo()
+    && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient
     && (Platform.OS === 'android' || Platform.OS === 'ios')
     && TurboModuleRegistry.get('RNGoogleSignin') !== null;
 }

@@ -99,6 +99,19 @@ export const authService = {
     return loadProfile();
   },
 
+  async completeGoogleBrowserSignIn(sessionToken: string | undefined) {
+    if (typeof sessionToken !== 'string' || !sessionToken.trim()) {
+      throw new Error('Chronos did not return a valid session.');
+    }
+    await setToken(sessionToken, true);
+    try {
+      return await loadProfile();
+    } catch (error) {
+      await clearToken();
+      throw error;
+    }
+  },
+
   /** Exchange Google's ID token for a Chronos session. */
   async signInWithGoogle(idToken: string) {
     const trace = __DEV__ && Platform.OS === 'web';

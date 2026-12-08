@@ -1,7 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -14,11 +16,15 @@ import {
 } from '../../providers/AppPreferences';
 import { ApiError } from '../../services/api';
 import { authService } from '../../services/authService';
+import { signInWithGoogleBrowser } from '../../services/googleBrowserSignIn';
 import {
+  canUseBrowserGoogleSignIn,
   canUseNativeGoogleSignIn,
   requestNativeGoogleIdToken,
 } from '../../services/googleSignIn';
 import type { AuthProfile } from '../../types/auth';
+import { AuthButton } from './AuthButton';
+import { AuthLink, AuthMessage } from './AuthLayout';
 
 const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
 
@@ -33,7 +39,8 @@ type Props = {
 export function GoogleSignIn(props: Props) {
   const { t } = useTranslation();
   const styles = useStyles();
-  if (!canUseNativeGoogleSignIn()) return null;
+  const useBrowser = canUseBrowserGoogleSignIn();
+  if (!useBrowser && !canUseNativeGoogleSignIn()) return null;
 
   return (
     <>
@@ -42,17 +49,25 @@ export function GoogleSignIn(props: Props) {
         <Text style={styles.caption}>{t('OR CONTINUE WITH')}</Text>
         <View style={styles.line} />
       </View>
-      <GoogleButton {...props} requestIdToken={requestGoogleIdToken} />
+      <GoogleButton {...props} useBrowser={useBrowser} />
     </>
   );
 }
 
-async function requestGoogleIdToken() {
+async function signInWithNativeGoogle(signal: AbortSignal) {
   if (!webClientId)
     throw new Error(
       'Google sign-in is missing EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID.',
     );
-  return requestNativeGoogleIdToken(webClientId);
+  const idToken = await requestNativeGoogleIdToken(webClientId);
+  if (!idToken || signal.aborted) return null;
+  try {
+    return await authService.signInWithGoogle(idToken);
+  } catch (error) {
+    throw new Error(error instanceof ApiError && error.status === 0
+      ? 'Could not reach Chronos. Check your connection and try again.'
+      : 'Chronos could not complete Google sign-in. Try again or contact your team.');
+  }
 }
 
 function GoogleButton({
@@ -60,78 +75,89 @@ function GoogleButton({
   onBusyChange,
   onSignedIn,
   onError,
-  requestIdToken,
-}: Props & { requestIdToken: () => Promise<string | null> }) {
+  useBrowser,
+}: Props & { useBrowser: boolean }) {
   const { t } = useTranslation();
   const styles = useStyles();
   const { colors } = useTheme();
   const [busy, setBusy] = useState(false);
-  const inProgress = useRef(false);
+  const [check, setCheck] = useState<(() => void) | null>(null);
+  const attempt = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    const controller = attempt.current;
+    attempt.current = null;
+    controller?.abort();
+  }, []);
 
   async function signIn() {
-    if (disabled || inProgress.current) return;
-    inProgress.current = true;
+    if (disabled || attempt.current) return;
+    const controller = new AbortController();
+    attempt.current = controller;
     setBusy(true);
     onBusyChange(true);
     onError('');
+    Keyboard.dismiss();
     try {
-      let idToken: string | null;
-      try {
-        idToken = await requestIdToken();
-      } catch (error) {
-        onError(
-          error instanceof Error
-            ? error.message
-            : 'Google sign-in failed. Try again.',
-        );
-        return;
-      }
-      if (!idToken) return;
-      try {
-        onSignedIn(await authService.signInWithGoogle(idToken));
-      } catch (error) {
-        onError(
-          error instanceof ApiError && error.status === 0
-            ? 'Could not reach Chronos. Check your connection and try again.'
-            : 'Chronos could not complete Google sign-in. Try again or contact your team.',
-        );
-      }
+      const profile = useBrowser
+        ? await signInWithGoogleBrowser(controller.signal, action => {
+          if (attempt.current === controller) setCheck(() => action);
+        }, onError)
+        : await signInWithNativeGoogle(controller.signal);
+      if (profile && !controller.signal.aborted) onSignedIn(profile);
+    } catch (error) {
+      if (!controller.signal.aborted) onError(error instanceof Error ? error.message : 'Google sign-in failed. Try again.');
     } finally {
-      inProgress.current = false;
-      setBusy(false);
-      onBusyChange(false);
+      if (attempt.current === controller) {
+        attempt.current = null;
+        setCheck(null);
+        setBusy(false);
+        onBusyChange(false);
+      }
     }
   }
 
   const unavailable = disabled || busy;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('Continue with Google')}
-      accessibilityState={{ disabled: unavailable, busy }}
-      disabled={unavailable}
-      onPress={signIn}
-      style={({ pressed }) => [
-        styles.button,
-        (pressed || unavailable) && styles.pressed,
-      ]}
-    >
-      {busy ? (
-        <ActivityIndicator color={colors.ink} />
-      ) : (
-        <Image
-          source={require('../../../assets/icons/google.png')}
-          style={styles.icon}
-        />
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('Continue with Google')}
+        accessibilityState={{ disabled: unavailable, busy }}
+        disabled={unavailable}
+        onPress={signIn}
+        style={({ pressed }) => [
+          styles.button,
+          Platform.OS === 'android' && styles.androidButton,
+          (pressed || unavailable) && styles.pressed,
+        ]}
+      >
+        {busy && !check ? (
+          <ActivityIndicator color={colors.ink} />
+        ) : (
+          <>
+            <Image accessible={false} source={require('../../../assets/icons/google.png')} style={styles.icon} />
+            {Platform.OS === 'android' && <Text style={styles.label}>{t('Continue with Google')}</Text>}
+          </>
+        )}
+      </Pressable>
+      {check && (
+        <>
+          <AuthMessage>{'Return here after the browser shows “Sign-in complete.”'}</AuthMessage>
+          <AuthButton label={t('Check sign-in status')} onPress={check} variant="outline" />
+          <AuthLink label={t('Cancel Google sign-in')} onPress={() => {
+            onError('');
+            attempt.current?.abort();
+          }} />
+        </>
       )}
-    </Pressable>
+    </>
   );
 }
 
 const useStyles = themedStyles(colors =>
   StyleSheet.create({
     button: {
-      height: 58,
+      minHeight: 58,
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: 20,
@@ -139,8 +165,10 @@ const useStyles = themedStyles(colors =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    androidButton: { width: '100%', padding: 12, flexDirection: 'row', gap: 10 },
     pressed: { opacity: 0.65 },
     icon: { width: 22, height: 22 },
+    label: { color: colors.ink, fontSize: 16, fontWeight: '600' },
     divider: {
       flexDirection: 'row',
       alignItems: 'center',

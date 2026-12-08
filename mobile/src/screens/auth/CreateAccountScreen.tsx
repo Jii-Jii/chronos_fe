@@ -7,6 +7,7 @@ import { AuthCheckbox, AuthLayout, AuthLink, AuthMessage, Heading, authStyles } 
 import { GoogleSignIn } from '../../components/auth/GoogleButton';
 import { PasswordInput } from '../../components/auth/PasswordInput';
 import { authError, authService } from '../../services/authService';
+import { canUseBrowserGoogleSignIn } from '../../services/googleSignIn';
 import type { AuthNavigation } from '../../types/auth';
 
 export function CreateAccountScreen({ navigation }: { navigation: AuthNavigation }) {
@@ -37,7 +38,8 @@ export function CreateAccountScreen({ navigation }: { navigation: AuthNavigation
 
   return (
     <AuthLayout onBack={navigation.back} footer={
-      <AuthLink before={t("Already have an account?")} label={t("Sign in")} onPress={navigation.toSignIn} />
+      <AuthLink before={t("Already have an account?")} label={t("Sign in")}
+        disabled={googleBusy && canUseBrowserGoogleSignIn()} onPress={navigation.toSignIn} />
     }>
       <View style={authStyles.group}>
         <Heading title={t("Create your account")}>{t("One place for your calendar and your restaurant bookings.")}</Heading>
@@ -58,7 +60,9 @@ export function CreateAccountScreen({ navigation }: { navigation: AuthNavigation
         <GoogleSignIn matchCreateAccount disabled={busy} onBusyChange={setGoogleBusy} onError={setError}
           onSignedIn={profile => {
             Keyboard.dismiss();
-            navigation.reset(Platform.OS === 'web' ? { name: 'Main' } : { name: 'AllSet', firstName: profile.name.split(/\s+/)[0] });
+            navigation.reset(Platform.OS === 'web' || canUseBrowserGoogleSignIn()
+              ? { name: 'Main' }
+              : { name: 'AllSet', firstName: profile.name.split(/\s+/)[0] });
           }} />
       </View>
     </AuthLayout>
