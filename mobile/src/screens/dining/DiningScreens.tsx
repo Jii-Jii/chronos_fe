@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
 import { AuthButton } from '../../components/auth/AuthButton';
 import { AuthIcon } from '../../components/auth/AuthIcon';
 import { AuthCheckbox } from '../../components/auth/AuthLayout';
 import { AuthInput } from '../../components/auth/AuthInput';
 import { CardStack } from '../../components/dining/CardStack';
+import { ChipRow } from '../../components/dining/ChipRow';
 import { AppScreen, HeaderButton, type HeaderAction } from '../../components/main/AppScreen';
 import { themedStyles, usePreferences, useTheme, useTranslation } from '../../providers/AppPreferences';
 import { errorMessage } from '../../services/api';
@@ -65,7 +66,7 @@ export function DiningScreen({ menuAction, favorites, onFavorite, onBookings, on
   const { preferences } = usePreferences();
   const [filter, setFilter] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  // The top bar shows the area; tapping it turns it into the field for typing another one.
+  // The top bar shows the area; tapping it turns it into the field for another area or a restaurant's name.
   const [searching, setSearching] = useState(false);
   // The typed area, applied shortly after the user stops typing.
   const [area, setArea] = useState('');
@@ -113,13 +114,14 @@ export function DiningScreen({ menuAction, favorites, onFavorite, onBookings, on
   const tagCounts = new Map<string, number>();
   for (const tag of (restaurants ?? []).flatMap(restaurant => restaurant.tags)) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
   const tags = [...tagCounts].sort((first, second) => second[1] - first[1]).slice(0, 6).map(([tag]) => tag);
-  const matching = (restaurants ?? []).filter(restaurant => !filter || restaurant.tags.includes(filter));
+  // A filter from an earlier search counts only while its chip is still shown, so it can't hide every result.
+  const chosen = filter && tags.includes(filter) ? filter : null;
+  const matching = (restaurants ?? []).filter(restaurant => !chosen || restaurant.tags.includes(chosen));
   // Show the earliest day any of these restaurants can still seat two, and only the restaurants free that day.
   const date = matching.flatMap(restaurant => restaurant.slots.map(slot => slot.date)).sort()[0] ?? today;
   const visible = matching.filter(restaurant => restaurant.slots.some(slot => slot.date === date));
   const day = formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' }, locale);
   const when = date === today ? 'tonight' : date === offsetDays(today, 1) ? 'tomorrow' : 'later';
-  const whenLabel = when === 'tonight' ? t('Tonight') : when === 'tomorrow' ? t('Tomorrow') : day;
   const times = (restaurant: Restaurant) => restaurant.slots.filter(slot => slot.date === date).slice(0, 3).map(slot => slot.time);
 
   return (
@@ -127,17 +129,17 @@ export function DiningScreen({ menuAction, favorites, onFavorite, onBookings, on
       <View style={[styles.search, searching && styles.searchFocused]}>
         <AuthIcon name="mapPin" size={18} tint={colors.ink} />
         {searching ? (
-          <TextInput accessibilityLabel={t('Location')} value={query} onChangeText={setQuery} autoFocus
-            placeholder={t('Type an area, e.g. Sukhumvit')} placeholderTextColor={colors.muted} selectionColor={colors.focus}
+          <TextInput accessibilityLabel={t('Area or restaurant name')} value={query} onChangeText={setQuery} autoFocus
+            placeholder={t('Area or restaurant name')} placeholderTextColor={colors.muted} selectionColor={colors.focus}
             keyboardAppearance={preferences.appearance} autoCapitalize="words" autoCorrect={false} returnKeyType="search"
             onSubmitEditing={() => setArea(query.trim())}
             onBlur={() => { setArea(query.trim()); setSearching(false); }}
             style={styles.searchInput} />
         ) : (
-          <Pressable accessibilityRole="button" accessibilityLabel={t('Location')} onPress={() => setSearching(true)}
+          <Pressable accessibilityRole="button" accessibilityLabel={`${t('Area or restaurant name')}: ${where}`} onPress={() => setSearching(true)}
             style={({ pressed }) => [styles.searchValue, pressed && styles.pressed]}>
             <Text accessibilityLiveRegion="polite" numberOfLines={1} style={styles.searchText}>
-              {[where, whenLabel, t('{count} guests', { count: 2 })].join(' · ')}
+              {where}
             </Text>
           </Pressable>
         )}
@@ -148,11 +150,11 @@ export function DiningScreen({ menuAction, favorites, onFavorite, onBookings, on
         ) : !searching && <AuthIcon name="chevronRight" size={18} tint={colors.muted} />}
       </View>
       {tags.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips} contentContainerStyle={styles.row}>
+        <ChipRow>
           {tags.map(tag => (
-            <Choice key={tag} label={t(tag)} active={filter === tag} onPress={() => setFilter(filter === tag ? null : tag)} />
+            <Choice key={tag} label={t(tag)} active={chosen === tag} onPress={() => setFilter(chosen === tag ? null : tag)} />
           ))}
-        </ScrollView>
+        </ChipRow>
       )}
       <View style={styles.row}>
         <Text accessibilityRole="header" numberOfLines={1} style={[styles.heading, styles.grow]}>
@@ -177,7 +179,7 @@ export function DiningScreen({ menuAction, favorites, onFavorite, onBookings, on
       )}
       {visible.length > 0 && (
         // A new search or filter starts the stack afresh.
-        <CardStack key={`${searchKey}|${filter}`} restaurants={visible} times={times} favorites={favorites} onFavorite={onFavorite}
+        <CardStack key={`${searchKey}|${chosen}`} restaurants={visible} times={times} favorites={favorites} onFavorite={onFavorite}
           onOpen={onOpen} onReserve={(restaurant, time) => onReserve(restaurant, date, time)} />
       )}
     </AppScreen>
@@ -486,8 +488,6 @@ const useStyles = themedStyles((colors, typography) => StyleSheet.create({
   // The bar already shows focus with its border, so hide the browser's own outline around the input.
   searchInput: { flex: 1, minWidth: 0, height: 40, padding: 0, color: colors.ink, fontSize: 14, fontWeight: '600', outlineWidth: 0, ...({ outlineStyle: 'none' } as object) },
   searchText: { color: colors.ink, fontSize: 13, lineHeight: 19, fontWeight: '600' },
-  // A horizontal list would otherwise stretch to fill the screen.
-  chips: { flexGrow: 0, flexShrink: 0 },
   heading: { ...typography.title, fontSize: 19, lineHeight: 25, fontWeight: '600' },
   reviewsLink: { minHeight: 44, alignSelf: 'flex-start', flexWrap: 'wrap', maxWidth: '100%' },
   choice: { minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12, borderRadius: 18, backgroundColor: colors.surface },

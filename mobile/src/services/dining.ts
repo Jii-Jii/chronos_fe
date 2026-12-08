@@ -93,7 +93,7 @@ function toRestaurant(restaurant: ApiRestaurant): Restaurant {
 
 export type RestaurantSearch = {
   guests: number;
-  /** Free text such as "Sukhumvit" or "Thong Lo, Bangkok". */
+  /** What the user typed: a place such as "Sukhumvit" or "Thong Lo, Bangkok", or part of a restaurant's name. */
   area?: string;
   /** The user's position: returns restaurants within 30 km, nearest first. Ignored when `area` is set. */
   near?: { lat: number; lng: number };
@@ -102,7 +102,7 @@ export type RestaurantSearch = {
 /** Restaurants that still have a table for `guests`: nearest first with `near`, otherwise best rated first. */
 export async function searchRestaurants({ guests, area, near }: RestaurantSearch) {
   const { restaurants } = await api<{ restaurants: ApiRestaurant[] }>('/restaurants', {
-    query: { partySize: guests, location: area || undefined, ...(area || !near ? {} : { lat: near.lat, lng: near.lng }) },
+    query: { partySize: guests, location: area || undefined, matchName: area ? true : undefined, ...(area || !near ? {} : { lat: near.lat, lng: near.lng }) },
   });
   return restaurants.map(toRestaurant);
 }
