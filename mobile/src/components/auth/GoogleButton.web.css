@@ -1,0 +1,7 @@
+.chronos-google-button {
+  width: 100%;
+  height: 58px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+}

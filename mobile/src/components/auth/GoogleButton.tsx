@@ -1,91 +1,153 @@
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import * as Google from 'expo-auth-session/providers/google';
-import * as WebBrowser from 'expo-web-browser';
-import { themedStyles, useTheme, useTranslation } from '../../providers/AppPreferences';
-import { authError, authService } from '../../services/authService';
+import { useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import {
+  themedStyles,
+  useTheme,
+  useTranslation,
+} from '../../providers/AppPreferences';
+import { ApiError } from '../../services/api';
+import { authService } from '../../services/authService';
+import {
+  canUseNativeGoogleSignIn,
+  requestNativeGoogleIdToken,
+} from '../../services/googleSignIn';
 import type { AuthProfile } from '../../types/auth';
 
-// Lets the sign-in popup hand its result back to the app in a browser.
-WebBrowser.maybeCompleteAuthSession();
-
-// OAuth client IDs from mobile/.env. They are public by design; the web one must match the backend's GOOGLE_CLIENT_ID.
-const clientIds = {
-  webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
-  iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
-  androidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
-};
-
-/** Google sign-in needs a client ID for the platform the app is running on. */
-export const googleSignInAvailable = !!Platform.select({
-  web: clientIds.webClientId,
-  ios: clientIds.iosClientId,
-  android: clientIds.androidClientId,
-});
+const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
 
 type Props = {
+  matchCreateAccount?: boolean;
   disabled?: boolean;
+  onBusyChange: (busy: boolean) => void;
   onSignedIn: (profile: AuthProfile) => void;
   onError: (message: string) => void;
 };
 
-/** The "or continue with" divider and the Google button; renders nothing when Google sign-in isn't set up. */
 export function GoogleSignIn(props: Props) {
   const { t } = useTranslation();
   const styles = useStyles();
-  if (!googleSignInAvailable) return null;
+  if (!canUseNativeGoogleSignIn()) return null;
+
   return (
     <>
       <View style={styles.divider}>
-        <View style={styles.line} /><Text style={styles.caption}>{t("OR CONTINUE WITH")}</Text><View style={styles.line} />
+        <View style={styles.line} />
+        <Text style={styles.caption}>{t('OR CONTINUE WITH')}</Text>
+        <View style={styles.line} />
       </View>
-      <GoogleButton {...props} />
+      <GoogleButton {...props} requestIdToken={requestGoogleIdToken} />
     </>
   );
 }
 
-function GoogleButton({ disabled = false, onSignedIn, onError }: Props) {
+async function requestGoogleIdToken() {
+  if (!webClientId)
+    throw new Error(
+      'Google sign-in is missing EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID.',
+    );
+  return requestNativeGoogleIdToken(webClientId);
+}
+
+function GoogleButton({
+  disabled = false,
+  onBusyChange,
+  onSignedIn,
+  onError,
+  requestIdToken,
+}: Props & { requestIdToken: () => Promise<string | null> }) {
   const { t } = useTranslation();
   const styles = useStyles();
   const { colors } = useTheme();
-  const [request, response, promptAsync] = Google.useIdTokenAuthRequest(clientIds);
   const [busy, setBusy] = useState(false);
-  const handlers = useRef({ onSignedIn, onError });
-  handlers.current = { onSignedIn, onError };
+  const inProgress = useRef(false);
 
-  // Google answers with an ID token, which the backend checks and exchanges for a Chronos session.
-  useEffect(() => {
-    if (!response || response.type === 'cancel' || response.type === 'dismiss') return;
-    const idToken = response.type === 'success' ? response.params.id_token : undefined;
-    if (!idToken) {
-      handlers.current.onError('Google sign-in didn’t finish. Try again.');
-      return;
-    }
-    let active = true;
+  async function signIn() {
+    if (disabled || inProgress.current) return;
+    inProgress.current = true;
     setBusy(true);
-    authService.signInWithGoogle(idToken).then(
-      profile => { if (active) handlers.current.onSignedIn(profile); },
-      reason => { if (active) handlers.current.onError(authError(reason)); },
-    ).finally(() => { if (active) setBusy(false); });
-    return () => { active = false; };
-  }, [response]);
+    onBusyChange(true);
+    onError('');
+    try {
+      let idToken: string | null;
+      try {
+        idToken = await requestIdToken();
+      } catch (error) {
+        onError(
+          error instanceof Error
+            ? error.message
+            : 'Google sign-in failed. Try again.',
+        );
+        return;
+      }
+      if (!idToken) return;
+      try {
+        onSignedIn(await authService.signInWithGoogle(idToken));
+      } catch (error) {
+        onError(
+          error instanceof ApiError && error.status === 0
+            ? 'Could not reach Chronos. Check your connection and try again.'
+            : 'Chronos could not complete Google sign-in. Try again or contact your team.',
+        );
+      }
+    } finally {
+      inProgress.current = false;
+      setBusy(false);
+      onBusyChange(false);
+    }
+  }
 
-  const unavailable = disabled || busy || !request;
+  const unavailable = disabled || busy;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={t("Continue with Google")} accessibilityState={{ disabled: unavailable, busy }}
-      disabled={unavailable} onPress={() => { void promptAsync(); }}
-      style={({ pressed }) => [styles.button, (pressed || unavailable) && styles.pressed]}>
-      {busy ? <ActivityIndicator color={colors.ink} />
-        : <Image source={require('../../../assets/icons/google.png')} style={styles.icon} />}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('Continue with Google')}
+      accessibilityState={{ disabled: unavailable, busy }}
+      disabled={unavailable}
+      onPress={signIn}
+      style={({ pressed }) => [
+        styles.button,
+        (pressed || unavailable) && styles.pressed,
+      ]}
+    >
+      {busy ? (
+        <ActivityIndicator color={colors.ink} />
+      ) : (
+        <Image
+          source={require('../../../assets/icons/google.png')}
+          style={styles.icon}
+        />
+      )}
     </Pressable>
   );
 }
 
-const useStyles = themedStyles((colors) => StyleSheet.create({
-  button: { height: 58, borderWidth: 1, borderColor: colors.border, borderRadius: 20, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  pressed: { opacity: 0.65 },
-  icon: { width: 22, height: 22 },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 4 },
-  line: { height: 1, flex: 1, backgroundColor: colors.border },
-  caption: { fontSize: 11, letterSpacing: 0.8, color: colors.muted },
-}));
+const useStyles = themedStyles(colors =>
+  StyleSheet.create({
+    button: {
+      height: 58,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 20,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    pressed: { opacity: 0.65 },
+    icon: { width: 22, height: 22 },
+    divider: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      marginVertical: 4,
+    },
+    line: { height: 1, flex: 1, backgroundColor: colors.border },
+    caption: { fontSize: 11, letterSpacing: 0.8, color: colors.muted },
+  }),
+);

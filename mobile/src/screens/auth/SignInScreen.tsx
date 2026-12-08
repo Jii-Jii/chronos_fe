@@ -17,15 +17,20 @@ export function SignInScreen({ navigation }: { navigation: AuthNavigation }) {
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+
+  function enterApp() {
+    Keyboard.dismiss();
+    navigation.reset({ name: 'Main' });
+  }
 
   async function submit() {
-    if (busy) return;
+    if (busy || googleBusy) return;
     setBusy(true);
     setError('');
     try {
       await authService.signIn(email, password, remember);
-      Keyboard.dismiss();
-      navigation.reset({ name: 'Main' });
+      enterApp();
     } catch (reason) {
       setError(authError(reason));
     } finally {
@@ -50,9 +55,8 @@ export function SignInScreen({ navigation }: { navigation: AuthNavigation }) {
           <AuthLink label={t("Forgot password?")} onPress={() => navigation.push({ name: 'ForgotPassword', email })} />
         </View>
         {error !== '' && <AuthMessage error>{error}</AuthMessage>}
-        <AuthButton label={t(busy ? 'Signing in…' : 'Sign in')} onPress={submit} disabled={busy} />
-        <GoogleSignIn disabled={busy} onError={setError}
-          onSignedIn={() => { Keyboard.dismiss(); navigation.reset({ name: 'Main' }); }} />
+        <AuthButton label={t(busy ? 'Signing in…' : 'Sign in')} onPress={submit} disabled={busy || googleBusy} />
+        <GoogleSignIn disabled={busy} onBusyChange={setGoogleBusy} onError={setError} onSignedIn={enterApp} />
       </View>
     </AuthLayout>
   );

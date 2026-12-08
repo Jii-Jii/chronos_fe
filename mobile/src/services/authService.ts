@@ -33,8 +33,8 @@ function checkPassword(password: string) {
 
 const firstName = (profile: AuthProfile) => profile.name.split(/\s+/)[0];
 
-async function loadProfile(timeoutMs?: number) {
-  const { user } = await api<{ user: ApiUser }>('/users/me', { timeoutMs });
+async function loadProfile(timeoutMs?: number, onStatus?: (status: number) => void) {
+  const { user } = await api<{ user: ApiUser }>('/users/me', { timeoutMs, onStatus });
   session = toProfile(user);
   return session;
 }
@@ -99,11 +99,31 @@ export const authService = {
     return loadProfile();
   },
 
-  /** `idToken` is the Google ID token from the sign-in popup; the server creates the account on first use. */
+  /** Exchange Google's ID token for a Chronos session. */
   async signInWithGoogle(idToken: string) {
-    const { token } = await api<{ token: string }>('/auth/google', { method: 'POST', auth: false, body: { tokenId: idToken } });
-    await setToken(token, true);
-    return loadProfile();
+    const trace = __DEV__ && Platform.OS === 'web';
+    const reportStatus = (step: string) => trace ? (status: number) => {
+      console.info(`[Chronos Google] ${step}: ${status ? `HTTP ${status}` : 'no HTTP response available'}`);
+    } : undefined;
+    if (trace) console.info('[Chronos Google] Starting POST /auth/google');
+    const result = await api<{ success?: boolean; token: string }>('/auth/google', {
+      method: 'POST', auth: false, body: { tokenId: idToken },
+      onStatus: reportStatus('POST /auth/google'),
+    });
+    if (!result || (result.success !== true && !(Platform.OS === 'web' && result.success === undefined))
+      || typeof result.token !== 'string' || !result.token.trim()) {
+      if (trace) console.info('[Chronos Google] Session response rejected: invalid session payload');
+      throw new Error('Chronos did not return a valid session.');
+    }
+    await setToken(result.token, true);
+    try {
+      if (trace) console.info('[Chronos Google] Starting GET /users/me');
+      return await loadProfile(undefined, reportStatus('GET /users/me'));
+    } catch (error) {
+      if (trace) console.info('[Chronos Google] Profile load failed');
+      await clearToken();
+      throw error;
+    }
   },
 
   /** Creates the account, signs in and returns the first name for the welcome screen. */

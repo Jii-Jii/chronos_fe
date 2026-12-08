@@ -1,6 +1,6 @@
 import { useTheme, useTranslation } from '../../providers/AppPreferences';
 import { useState } from 'react';
-import { Keyboard, View } from 'react-native';
+import { Keyboard, Platform, View } from 'react-native';
 import { AuthButton } from '../../components/auth/AuthButton';
 import { AuthInput } from '../../components/auth/AuthInput';
 import { AuthCheckbox, AuthLayout, AuthLink, AuthMessage, Heading, authStyles } from '../../components/auth/AuthLayout';
@@ -18,9 +18,10 @@ export function CreateAccountScreen({ navigation }: { navigation: AuthNavigation
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   async function submit() {
-    if (busy) return;
+    if (busy || googleBusy) return;
     setBusy(true);
     setError('');
     try {
@@ -53,9 +54,12 @@ export function CreateAccountScreen({ navigation }: { navigation: AuthNavigation
         </View>
         <AuthCheckbox checked={agreed} onChange={setAgreed} disabled={busy}>{t("I agree to the Terms of Service and Privacy Policy")}</AuthCheckbox>
         {error !== '' && <AuthMessage error>{error}</AuthMessage>}
-        <AuthButton label={t(busy ? 'Creating account…' : 'Create account')} onPress={submit} disabled={busy} />
-        <GoogleSignIn disabled={busy} onError={setError}
-          onSignedIn={profile => { Keyboard.dismiss(); navigation.reset({ name: 'AllSet', firstName: profile.name.split(/\s+/)[0] }); }} />
+        <AuthButton label={t(busy ? 'Creating account…' : 'Create account')} onPress={submit} disabled={busy || googleBusy} />
+        <GoogleSignIn matchCreateAccount disabled={busy} onBusyChange={setGoogleBusy} onError={setError}
+          onSignedIn={profile => {
+            Keyboard.dismiss();
+            navigation.reset(Platform.OS === 'web' ? { name: 'Main' } : { name: 'AllSet', firstName: profile.name.split(/\s+/)[0] });
+          }} />
       </View>
     </AuthLayout>
   );

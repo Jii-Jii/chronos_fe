@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BackHandler,
   Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -166,6 +167,24 @@ export function MainNavigator({
   const [saveError, setSaveError] = useState('');
   const [dining, setDining] = useState<DiningRoute>({ name: 'dining' });
   const [chatHistory, setChatHistory] = useState(false);
+  const [assistantKeyboardVisible, setAssistantKeyboardVisible] = useState(false);
+  const assistantActive = destination === 'assistant' && !settings && !editingProfile && !chatHistory;
+
+  useEffect(() => {
+    if (!assistantActive || Platform.OS === 'web') return;
+    setAssistantKeyboardVisible(Keyboard.isVisible());
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => {
+      setAssistantKeyboardVisible(true);
+    });
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => {
+      setAssistantKeyboardVisible(false);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+      setAssistantKeyboardVisible(false);
+    };
+  }, [assistantActive]);
   const [bookingError, setBookingError] = useState('');
   const [favorites, setFavorites] = useState<string[]>([]);
   // The user's table bookings, loaded each time My bookings opens. `items` stays while a reload runs.
@@ -378,7 +397,7 @@ export function MainNavigator({
         items: current.items?.map(item => (item.id === id ? { ...item, cancelled: true, canCancel: false } : item)) ?? null,
       }));
       // The server removed the booking's schedule event.
-      void refreshSchedule().catch(() => undefined);
+      refreshSchedule().catch(() => undefined);
     } catch (reason) {
       setCancelError(errorMessage(reason, 'Couldn’t cancel this booking. Try again.'));
     } finally {
@@ -553,7 +572,7 @@ export function MainNavigator({
           booking={booking}
           cancelling={saving}
           error={cancelError}
-          onCancel={() => void cancelMyBooking(booking.id)}
+          onCancel={() => cancelMyBooking(booking.id)}
           back={backAction}
         />
       );
@@ -642,10 +661,11 @@ export function MainNavigator({
       return (
         <AssistantScreen
           account={profile?.email ?? ''}
+          keyboardVisible={assistantActive && assistantKeyboardVisible}
           menuAction={menuAction}
           greetingText={greeting(t, profile?.name ?? '', events)}
           // Chronos AI may have added, booked or cancelled something.
-          onScheduleChanged={() => void refreshSchedule().catch(() => undefined)}
+          onScheduleChanged={() => refreshSchedule().catch(() => undefined)}
           onViewSchedule={() => {
             setRoute({ name: 'agenda' });
             navigate('schedule');
@@ -737,7 +757,7 @@ export function MainNavigator({
           />
         )}
       </HeaderProfileContext.Provider>
-      {showTabs && (
+      {showTabs && !(assistantActive && assistantKeyboardVisible) && (
         <MainTabs
           selected={settings ? undefined : destination}
           onSelect={navigate}
