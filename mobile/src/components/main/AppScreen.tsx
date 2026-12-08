@@ -38,7 +38,7 @@ export function HeaderButton({ action, accent = false }: { action?: HeaderAction
   );
 }
 
-export function AppScreen({ title, left, right, showProfile = false, fill = false, startAtEnd = false, footer, children }: {
+export function AppScreen({ title, left, right, showProfile = false, fill = false, startAtEnd = false, scrolls = true, footer, children }: {
   title: string;
   left?: HeaderAction;
   right?: HeaderAction;
@@ -47,6 +47,8 @@ export function AppScreen({ title, left, right, showProfile = false, fill = fals
   fill?: boolean;
   /** Keep the content scrolled to the bottom, like a conversation. */
   startAtEnd?: boolean;
+  /** False for a screen that fits the height and handles up/down swipes itself. */
+  scrolls?: boolean;
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -69,10 +71,12 @@ export function AppScreen({ title, left, right, showProfile = false, fill = fals
           </Pressable>
         )}
       </View>
-      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" style={styles.fill} contentContainerStyle={[styles.content, fill && styles.grow]}
-        onContentSizeChange={startAtEnd ? () => scroll.current?.scrollToEnd({ animated: false }) : undefined}>
-        {children}
-      </ScrollView>
+      {scrolls ? (
+        <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" style={styles.fill} contentContainerStyle={[styles.content, fill && styles.grow]}
+          onContentSizeChange={startAtEnd ? () => scroll.current?.scrollToEnd({ animated: false }) : undefined}>
+          {children}
+        </ScrollView>
+      ) : <View style={[styles.fill, styles.content, styles.fixed]}>{children}</View>}
       {footer && <View style={styles.footer}>{footer}</View>}
     </KeyboardAvoidingView>
   );
@@ -90,5 +94,6 @@ const useStyles = themedStyles((colors, typography) => StyleSheet.create({
   symbol: { color: colors.ink, fontSize: 24 },
   accentSymbol: { color: colors.onPeach },
   content: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 4, paddingBottom: 24, gap: 18 },
+  fixed: { gap: 10, paddingBottom: 8, overflow: 'hidden' },
   footer: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 24, paddingVertical: 12, gap: 8 },
 }));

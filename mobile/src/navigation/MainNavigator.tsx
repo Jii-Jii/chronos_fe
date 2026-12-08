@@ -526,11 +526,17 @@ export function MainNavigator({
     }
   }
 
+  function toggleFavorite(id: string) {
+    setFavorites(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
+  }
+
   function diningScreen() {
     if (dining.name === 'dining') {
       return (
         <DiningScreen
           menuAction={menuAction}
+          favorites={favorites}
+          onFavorite={restaurant => toggleFavorite(restaurant.id)}
           onBookings={openBookings}
           onOpen={restaurant => setDining({ name: 'detail', restaurant })}
           onReserve={(restaurant, date, time) =>
@@ -577,13 +583,7 @@ export function MainNavigator({
           restaurant={restaurant}
           back={backAction}
           favorite={favorites.includes(restaurant.id)}
-          onFavorite={() =>
-            setFavorites(current =>
-              current.includes(restaurant.id)
-                ? current.filter(id => id !== restaurant.id)
-                : [...current, restaurant.id],
-            )
-          }
+          onFavorite={() => toggleFavorite(restaurant.id)}
           onReserve={() => startBooking(restaurant, 'detail')}
           onReviews={() => setDining({ name: 'reviews', restaurant })}
         />

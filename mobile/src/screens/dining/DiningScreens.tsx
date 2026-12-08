@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
 import { AuthButton } from '../../components/auth/AuthButton';
 import { AuthIcon } from '../../components/auth/AuthIcon';
 import { AuthCheckbox } from '../../components/auth/AuthLayout';
 import { AuthInput } from '../../components/auth/AuthInput';
+import { CardStack } from '../../components/dining/CardStack';
 import { AppScreen, HeaderButton, type HeaderAction } from '../../components/main/AppScreen';
-import { themedStyles, useTheme, useTranslation } from '../../providers/AppPreferences';
+import { themedStyles, usePreferences, useTheme, useTranslation } from '../../providers/AppPreferences';
 import { errorMessage } from '../../services/api';
 import { loadReviews, maxGuests, searchRestaurants, validBookingContact, type BookingDraft, type Restaurant, type Review } from '../../services/dining';
 import { currentPlace, type Place } from '../../services/location';
@@ -50,8 +51,10 @@ function RestaurantLabel({ restaurant }: { restaurant: Restaurant }) {
   );
 }
 
-export function DiningScreen({ menuAction, onBookings, onOpen, onReserve }: {
+export function DiningScreen({ menuAction, favorites, onFavorite, onBookings, onOpen, onReserve }: {
   menuAction: HeaderAction;
+  favorites: string[];
+  onFavorite: (restaurant: Restaurant) => void;
   onBookings: () => void;
   onOpen: (restaurant: Restaurant) => void;
   onReserve: (restaurant: Restaurant, date: string, time: string) => void;
@@ -59,8 +62,11 @@ export function DiningScreen({ menuAction, onBookings, onOpen, onReserve }: {
   const styles = useStyles();
   const { t, locale } = useTranslation();
   const { colors } = useTheme();
+  const { preferences } = usePreferences();
   const [filter, setFilter] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  // The top bar shows the area; tapping it turns it into the field for typing another one.
+  const [searching, setSearching] = useState(false);
   // The typed area, applied shortly after the user stops typing.
   const [area, setArea] = useState('');
   // undefined while the device location is being read; null when it is off or unavailable.
@@ -98,10 +104,9 @@ export function DiningScreen({ menuAction, onBookings, onOpen, onReserve }: {
   }, [searchKey, waiting]);
   const current = !waiting && result.key === searchKey ? result : { restaurants: null, error: '' };
   const { restaurants, error } = current;
-  const status = area ? t('Restaurants in “{area}”', { area })
-    : place === undefined ? t('Finding your location…')
-    : place === null ? t('Location is off. Showing all restaurants.')
-    : place.name ? t('Near {place}', { place: place.name }) : t('Near your current location');
+  const where = area || (place === undefined ? t('Finding your location…')
+    : place === null ? t('All restaurants')
+    : place.name ? t('Near {place}', { place: place.name }) : t('Near you'));
 
   const today = dateKey(new Date());
   // Filter chips: the six most common cuisines and tags.
@@ -114,32 +119,51 @@ export function DiningScreen({ menuAction, onBookings, onOpen, onReserve }: {
   const visible = matching.filter(restaurant => restaurant.slots.some(slot => slot.date === date));
   const day = formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' }, locale);
   const when = date === today ? 'tonight' : date === offsetDays(today, 1) ? 'tomorrow' : 'later';
+  const whenLabel = when === 'tonight' ? t('Tonight') : when === 'tomorrow' ? t('Tomorrow') : day;
+  const times = (restaurant: Restaurant) => restaurant.slots.filter(slot => slot.date === date).slice(0, 3).map(slot => slot.time);
 
   return (
-    <AppScreen title={t('Dining')} left={menuAction} showProfile>
-      <Pressable accessibilityRole="button" onPress={onBookings} style={({ pressed }) => [styles.bookingsLink, pressed && styles.pressed]}>
-        <AuthIcon name="calendar" size={20} tint={colors.ink} />
-        <Text style={[styles.cardTitle, styles.grow]}>{t('My bookings')}</Text>
-        <AuthIcon name="chevronRight" size={18} tint={colors.muted} />
-      </Pressable>
-      <View style={styles.stack}>
-        <AuthInput label={t('Location')} icon="mapPin" value={query} onChangeText={setQuery}
-          placeholder={place ? place.name ?? t('Current location') : t('Type an area, e.g. Sukhumvit')}
-          autoCapitalize="words" autoCorrect={false} returnKeyType="search" onSubmitEditing={() => setArea(query.trim())}
-          accessory={query !== '' && (
-            <Pressable accessibilityRole="button" accessibilityLabel={t('Clear location')} hitSlop={10} onPress={() => { setQuery(''); setArea(''); }}>
-              <Text style={styles.clear}>✕</Text>
-            </Pressable>
-          )} />
-        <Text accessibilityLiveRegion="polite" style={styles.small}>{status} · {t('Table for 2')}</Text>
+    <AppScreen title={t('Dining')} left={menuAction} showProfile scrolls={false}>
+      <View style={[styles.search, searching && styles.searchFocused]}>
+        <AuthIcon name="mapPin" size={18} tint={colors.ink} />
+        {searching ? (
+          <TextInput accessibilityLabel={t('Location')} value={query} onChangeText={setQuery} autoFocus
+            placeholder={t('Type an area, e.g. Sukhumvit')} placeholderTextColor={colors.muted} selectionColor={colors.focus}
+            keyboardAppearance={preferences.appearance} autoCapitalize="words" autoCorrect={false} returnKeyType="search"
+            onSubmitEditing={() => setArea(query.trim())}
+            onBlur={() => { setArea(query.trim()); setSearching(false); }}
+            style={styles.searchInput} />
+        ) : (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Location')} onPress={() => setSearching(true)}
+            style={({ pressed }) => [styles.searchValue, pressed && styles.pressed]}>
+            <Text accessibilityLiveRegion="polite" numberOfLines={1} style={styles.searchText}>
+              {[where, whenLabel, t('{count} guests', { count: 2 })].join(' · ')}
+            </Text>
+          </Pressable>
+        )}
+        {query !== '' ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Clear location')} hitSlop={10} onPress={() => { setQuery(''); setArea(''); }}>
+            <Text style={styles.clear}>✕</Text>
+          </Pressable>
+        ) : !searching && <AuthIcon name="chevronRight" size={18} tint={colors.muted} />}
       </View>
       {tags.length > 0 && (
-        <View style={styles.wrap}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips} contentContainerStyle={styles.row}>
           {tags.map(tag => (
             <Choice key={tag} label={t(tag)} active={filter === tag} onPress={() => setFilter(filter === tag ? null : tag)} />
           ))}
-        </View>
+        </ScrollView>
       )}
+      <View style={styles.row}>
+        <Text accessibilityRole="header" numberOfLines={1} style={[styles.heading, styles.grow]}>
+          {visible.length === 0 ? '' : when === 'tonight' ? t('Available tonight')
+            : when === 'tomorrow' ? t('Available tomorrow') : t('Available {date}', { date: day })}
+        </Text>
+        <Pressable accessibilityRole="button" onPress={onBookings} style={({ pressed }) => [styles.bookingsLink, pressed && styles.pressed]}>
+          <AuthIcon name="calendar" size={16} tint={colors.ink} />
+          <Text style={styles.searchText}>{t('My bookings')}</Text>
+        </Pressable>
+      </View>
       {restaurants === null && !error && <ActivityIndicator accessibilityLabel={t('Loading restaurants')} color={colors.ink} />}
       {restaurants === null && !!error && (
         <View style={styles.card}>
@@ -152,28 +176,10 @@ export function DiningScreen({ menuAction, onBookings, onOpen, onReserve }: {
           : place ? t('No restaurants with a free table near you. Try typing an area.') : t('No restaurants have a table right now.')}</Text></View>
       )}
       {visible.length > 0 && (
-        <Text accessibilityRole="header" style={styles.section}>{when === 'tonight' ? t('Available tonight')
-          : when === 'tomorrow' ? t('Available tomorrow') : t('Available {date}', { date: day })}</Text>
+        // A new search or filter starts the stack afresh.
+        <CardStack key={`${searchKey}|${filter}`} restaurants={visible} times={times} favorites={favorites} onFavorite={onFavorite}
+          onOpen={onOpen} onReserve={(restaurant, time) => onReserve(restaurant, date, time)} />
       )}
-      {visible.map(restaurant => {
-        const times = restaurant.slots.filter(slot => slot.date === date).slice(0, 3).map(slot => slot.time);
-        return (
-          // The whole card opens the restaurant; the time buttons inside still reserve that time.
-          <Pressable key={restaurant.id} accessibilityRole="button" accessibilityLabel={restaurant.name} onPress={() => onOpen(restaurant)}
-            style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-            <View style={[styles.row, styles.restaurantLink]}>
-              <View style={styles.grow}>
-                <Text style={styles.cardTitle}>{restaurant.name}</Text>
-                <Text style={styles.small}>{[...restaurant.tags.map(tag => t(tag)), restaurant.price, restaurant.distance].filter(Boolean).join(' · ')}</Text>
-              </View>
-              <Text style={styles.rating}>{restaurant.rating}</Text>
-            </View>
-            <View style={styles.wrap}>
-              {times.map(time => <Choice key={time} label={time} wide onPress={() => onReserve(restaurant, date, time)} />)}
-            </View>
-          </Pressable>
-        );
-      })}
     </AppScreen>
   );
 }
@@ -473,8 +479,16 @@ const useStyles = themedStyles((colors, typography) => StyleSheet.create({
   small: { ...typography.small, color: colors.muted },
   body: { ...typography.body },
   cardTitle: { ...typography.strong, color: colors.ink, fontSize: 15 },
-  restaurantLink: { minHeight: 44 },
-  bookingsLink: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14, borderRadius: 20, backgroundColor: colors.surface },
+  bookingsLink: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: colors.surface },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: 2, borderColor: 'transparent', backgroundColor: colors.surface },
+  searchFocused: { borderColor: colors.focus },
+  searchValue: { flex: 1, minHeight: 40, justifyContent: 'center' },
+  // The bar already shows focus with its border, so hide the browser's own outline around the input.
+  searchInput: { flex: 1, minWidth: 0, height: 40, padding: 0, color: colors.ink, fontSize: 14, fontWeight: '600', outlineWidth: 0, ...({ outlineStyle: 'none' } as object) },
+  searchText: { color: colors.ink, fontSize: 13, lineHeight: 19, fontWeight: '600' },
+  // A horizontal list would otherwise stretch to fill the screen.
+  chips: { flexGrow: 0, flexShrink: 0 },
+  heading: { ...typography.title, fontSize: 19, lineHeight: 25, fontWeight: '600' },
   reviewsLink: { minHeight: 44, alignSelf: 'flex-start', flexWrap: 'wrap', maxWidth: '100%' },
   choice: { minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12, borderRadius: 18, backgroundColor: colors.surface },
   choiceText: { color: colors.ink, fontSize: 14, fontWeight: '600' },
