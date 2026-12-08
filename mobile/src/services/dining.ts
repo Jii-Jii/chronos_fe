@@ -13,6 +13,8 @@ type ApiRestaurant = {
   cuisine: string | null;
   tags: string[];
   popularDishes: string[];
+  /** Missing on servers from before the menu was added. */
+  menu?: MenuDish[];
   seatingOptions: string[];
   priceRange: number | null;
   rating: number | null;
@@ -24,6 +26,8 @@ type ApiRestaurant = {
   /** Only in a "near me" search. */
   distanceKm?: number;
 };
+/** A dish on a restaurant's menu; `price` is in baht. */
+export type MenuDish = { name: string; description: string; price: number; imageUrl: string };
 type ApiReview = { id: string; authorName: string; rating: number; text: string };
 
 /** A bookable time, in the device's time zone. */
@@ -41,6 +45,7 @@ export type Restaurant = {
   address: string;
   hours: string;
   dishes: string[];
+  menu: MenuDish[];
   seating: string[];
   imageUrl?: string;
   /** Distance from the user, e.g. "1.4 km"; only in a "near me" search. */
@@ -84,6 +89,7 @@ function toRestaurant(restaurant: ApiRestaurant): Restaurant {
     address: [restaurant.address, restaurant.neighborhood].filter(Boolean).join(', '),
     hours: restaurant.opensAt && restaurant.closesAt ? `${restaurant.opensAt}–${restaurant.closesAt}` : '',
     dishes: restaurant.popularDishes,
+    menu: restaurant.menu ?? [],
     seating: restaurant.seatingOptions,
     imageUrl: image ? (image.startsWith('/') ? `${apiUrl}${image}` : image) : undefined,
     distance: restaurant.distanceKm === undefined ? undefined : `${restaurant.distanceKm} km`,

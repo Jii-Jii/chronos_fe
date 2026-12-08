@@ -13,7 +13,7 @@ import { loadReviews, maxGuests, searchRestaurants, validBookingContact, type Bo
 import { currentPlace, type Place } from '../../services/location';
 import { dateKey, formatDate, isValidDate, offsetDays, weekDays } from '../../services/scheduleDates';
 
-function RestaurantImage({ restaurant, style }: { restaurant: Restaurant; style: StyleProp<ImageStyle> }) {
+function RestaurantImage({ restaurant, style }: { restaurant: Pick<Restaurant, 'name' | 'imageUrl'>; style: StyleProp<ImageStyle> }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const [failed, setFailed] = useState(false);
@@ -238,6 +238,21 @@ export function RestaurantDetailScreen({ restaurant, favorite, onFavorite, onRes
               </View>
             ))}
           </View>
+        </View>
+      )}
+      {restaurant.menu.length > 0 && (
+        <View style={styles.stack}>
+          <Text accessibilityRole="header" style={styles.section}>{t('Menu')}</Text>
+          {restaurant.menu.map(dish => (
+            <View key={dish.name} style={[styles.card, styles.menuRow]}>
+              <RestaurantImage restaurant={dish} style={styles.menuPhoto} />
+              <View style={styles.grow}>
+                <Text style={styles.cardTitle}>{dish.name}</Text>
+                <Text style={styles.small}>{dish.description}</Text>
+              </View>
+              <Text style={styles.cardTitle}>฿{dish.price}</Text>
+            </View>
+          ))}
         </View>
       )}
     </AppScreen>
@@ -510,6 +525,8 @@ const useStyles = themedStyles((colors, typography) => StyleSheet.create({
   dateRow: { flexDirection: 'row', gap: 2 },
   day: { flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 16 },
   thumbnail: { width: 52, height: 52, borderRadius: 14, backgroundColor: colors.peach },
+  menuRow: { flexDirection: 'row', alignItems: 'center' },
+  menuPhoto: { width: 64, height: 64, borderRadius: 14, backgroundColor: colors.peach },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, borderTopWidth: 1, borderColor: colors.border, paddingTop: 10 },
   fact: { width: '46%', flexGrow: 1, gap: 3 },
   error: { ...typography.small, color: colors.error },

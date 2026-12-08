@@ -148,6 +148,7 @@ const thai: Record<string, string> = {
   'A neighborhood tavern serving seafood, grilled fish and small plates in the heart of Alfama.': 'ร้านอาหารท้องถิ่นใจกลางอัลฟามา เสิร์ฟอาหารทะเล ปลาย่าง และอาหารจานเล็ก',
   'Hours': 'เวลาเปิดร้าน',
   'Popular dishes': 'เมนูยอดนิยม',
+  'Menu': 'เมนูอาหาร',
   'Bacalhau': 'ปลาค็อดเค็ม',
   'Octopus': 'หมึกสาย',
   'Pastéis': 'ขนมปัสเตช',
