@@ -1,6 +1,6 @@
 import { themedStyles, useTheme, useTranslation } from '../../providers/AppPreferences';
 import { createContext, useContext, useRef, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { AuthIcon, type IconName } from '../auth/AuthIcon';
 import { ProfileAvatar } from './ProfileAvatar';
 
@@ -47,7 +47,8 @@ export function AppScreen({ title, left, right, showProfile = false, fill = fals
   fill?: boolean;
   /** Keep the content scrolled to the bottom, like a conversation. */
   startAtEnd?: boolean;
-  /** False for a screen that fits the height and handles up/down swipes itself. */
+  /** False for a screen that fits the height and handles up/down swipes itself. The keyboard then covers its
+   * lower part instead of squeezing it, so any text field must sit near the top. */
   scrolls?: boolean;
   footer?: ReactNode;
   children: ReactNode;
@@ -58,7 +59,10 @@ export function AppScreen({ title, left, right, showProfile = false, fill = fals
   const headerProfile = useContext(HeaderProfileContext);
   const profile = showProfile ? headerProfile : null;
   return (
-    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    // A ScrollView closes the keyboard on a tap outside a text field by itself; a screen without one does it here.
+    // It claims a touch only while the keyboard is up, so it never gets in the way of a child's swipe otherwise.
+    <KeyboardAvoidingView style={styles.fill} behavior={scrolls && Platform.OS === 'ios' ? 'padding' : undefined}
+      onStartShouldSetResponder={() => !scrolls && Keyboard.isVisible()} onResponderRelease={() => Keyboard.dismiss()}>
       <View style={styles.header}>
         <HeaderButton action={left} />
         <Text accessibilityRole="header" style={styles.title}>{title}</Text>
