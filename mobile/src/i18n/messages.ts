@@ -27,6 +27,8 @@ const thai: Record<string, string> = {
   'Appearance': 'รูปแบบการแสดงผล',
   'Light': 'สว่าง',
   'Dark': 'มืด',
+  'Color-blind friendly': 'โหมดสำหรับผู้ตาบอดสี',
+  'Uses blue and orange instead of red and green.': 'ใช้สีน้ำเงินและสีส้มแทนสีแดงและสีเขียว',
   'Notifications': 'การแจ้งเตือน',
   'Schedule reminders': 'การเตือนกำหนดการ',
   'A notification 1 hour before an event or a table booking.': 'แจ้งเตือน 1 ชั่วโมงก่อนกิจกรรมหรือเวลาจองโต๊ะ',

@@ -53,6 +53,15 @@ export function SettingsScreen({ profile, menuAction, onBack, onEditProfile }: {
           <Choice label={t('Light')} selected={preferences.appearance === 'light'} onPress={() => setPreferences({ appearance: 'light' })} />
           <Choice label={t('Dark')} selected={preferences.appearance === 'dark'} onPress={() => setPreferences({ appearance: 'dark' })} />
         </View>
+        <View style={styles.card}>
+          <View style={styles.copy}>
+            <Text style={styles.label}>{t('Color-blind friendly')}</Text>
+            <Text style={typography.small}>{t('Uses blue and orange instead of red and green.')}</Text>
+          </View>
+          <Switch accessibilityLabel={t('Color-blind friendly')} value={preferences.colorBlind}
+            onValueChange={value => setPreferences({ colorBlind: value })}
+            trackColor={{ false: colors.border, true: colors.primary }} thumbColor={colors.onDark} />
+        </View>
       </View>
       <View style={styles.section}>
         <Text accessibilityRole="header" style={styles.heading}>{t('Notifications')}</Text>

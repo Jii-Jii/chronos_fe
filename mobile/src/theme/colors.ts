@@ -15,6 +15,9 @@ export const colors = {
   onDark: '#FFF7F0',
   error: '#9B2F23',
   success: '#3F6B3A',
+  // The two kinds of plan dots in the month calendar.
+  eventDot: '#8A590E',
+  diningDot: '#2C6D49',
   onPeach: '#45261D',
   // The Schedule tab: the top area behind Rono, its glow, soft tiles and the end of the next-plan gradient.
   hero: '#F3D4C2',
@@ -50,6 +53,8 @@ export const darkColors: typeof colors = {
   darkBottom: '#261711',
   error: '#FFB4A9',
   success: '#B5D8A8',
+  eventDot: '#FFD07A',
+  diningDot: '#86D8A6',
   hero: '#3A2820',
   heroGlow: 'rgba(255, 242, 233, 0.07)',
   blush: '#4A342A',
@@ -63,4 +68,22 @@ export const darkColors: typeof colors = {
   userBubbleGlow: 'rgba(255, 227, 204, 0.32)',
   userBubbleShade: 'rgba(25, 10, 5, 0.55)',
   userBubbleDrop: 'rgba(0, 0, 0, 0.42)',
+};
+
+// Color-blind friendly: no red against green. Errors are orange, success and "Dining" are blue,
+// and the two differ in brightness too. The brown and peach look stays.
+export const colorBlindColors: typeof colors = {
+  ...colors,
+  error: '#B23A06',
+  success: '#0B5C9E',
+  eventDot: '#B35900',
+  diningDot: '#1F6FB5',
+};
+
+export const colorBlindDarkColors: typeof colors = {
+  ...darkColors,
+  error: '#FFB27A',
+  success: '#9CCBFF',
+  eventDot: '#FFB86B',
+  diningDot: '#7CC0FF',
 };

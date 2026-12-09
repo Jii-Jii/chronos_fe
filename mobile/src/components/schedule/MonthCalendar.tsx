@@ -11,12 +11,6 @@ export const weekdays = {
   th: ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'],
 };
 
-// One dot per kind of plan on a day: your own events, and restaurant bookings.
-const dotColors = {
-  light: { event: '#8A590E', dining: '#2C6D49' },
-  dark: { event: '#FFD07A', dining: '#86D8A6' },
-};
-
 function MonthPicker({ selected, onSelect, onClose }: {
   selected: string;
   onSelect: (date: string) => void;
@@ -94,10 +88,9 @@ export function MonthCalendar({ selected, today, eventsByDate, onSelect }: {
 }) {
   const { t, language, locale } = useTranslation();
   const styles = useStyles();
-  const { typography } = useTheme();
-  const { preferences } = usePreferences();
+  const { colors, typography } = useTheme();
   const [pickerOpen, setPickerOpen] = useState(false);
-  const palette = dotColors[preferences.appearance];
+  const palette = { event: colors.eventDot, dining: colors.diningDot };
   const days = calendarDays(selected);
   const month = selected.slice(0, 7);
 
