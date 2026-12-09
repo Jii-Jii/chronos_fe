@@ -9,7 +9,7 @@ export type AuthProfile = {
 
 export type AuthRoute =
   | { name: 'Splash' | 'Welcome' | 'SignIn' | 'CreateAccount' | 'Main' }
-  | { name: 'ForgotPassword' | 'ResetLinkSent'; email: string }
+  | { name: 'ForgotPassword' | 'ResetLinkSent' | 'VerifyEmail'; email: string }
   | { name: 'ResetPassword'; token: string }
   | { name: 'AllSet'; firstName: string };
 

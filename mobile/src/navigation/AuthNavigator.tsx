@@ -10,6 +10,7 @@ import { ResetLinkSentScreen } from '../screens/auth/ResetLinkSentScreen';
 import { ResetPasswordScreen } from '../screens/auth/ResetPasswordScreen';
 import { SignInScreen } from '../screens/auth/SignInScreen';
 import { SplashScreen } from '../screens/auth/SplashScreen';
+import { VerifyEmailScreen } from '../screens/auth/VerifyEmailScreen';
 import { WelcomeScreen } from '../screens/auth/WelcomeScreen';
 import { authService } from '../services/authService';
 import { clearReminders } from '../services/reminders';
@@ -116,6 +117,7 @@ export function AuthNavigator() {
       case 'CreateAccount': return <CreateAccountScreen navigation={navigation} />;
       case 'ForgotPassword': return <ForgotPasswordScreen initialEmail={route.email} navigation={navigation} />;
       case 'ResetLinkSent': return <ResetLinkSentScreen email={route.email} navigation={navigation} />;
+      case 'VerifyEmail': return <VerifyEmailScreen email={route.email} navigation={navigation} />;
       case 'ResetPassword': return <ResetPasswordScreen token={route.token} navigation={navigation} />;
       case 'AllSet': return <AllSetScreen firstName={route.firstName} navigation={navigation} />;
       case 'Main': return <MainNavigator profile={authService.getSession()} onSignOut={signOut} />;

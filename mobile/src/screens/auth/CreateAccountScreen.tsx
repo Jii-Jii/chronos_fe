@@ -27,9 +27,10 @@ export function CreateAccountScreen({ navigation }: { navigation: AuthNavigation
     setBusy(true);
     setError('');
     try {
-      const firstName = await authService.createAccount(name, email, password, agreed);
+      const created = await authService.createAccount(name, email, password, agreed);
       Keyboard.dismiss();
-      navigation.reset({ name: 'AllSet', firstName });
+      if ('verify' in created) navigation.push({ name: 'VerifyEmail', email: created.verify });
+      else navigation.reset({ name: 'AllSet', firstName: created.firstName });
     } catch (reason) {
       setError(authError(reason));
     } finally {

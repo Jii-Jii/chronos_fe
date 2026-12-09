@@ -33,6 +33,14 @@ function checkPassword(password: string) {
   if (password.length > 128) throw new Error('Use at most 128 characters.');
 }
 
+/** Signing in worked, but the account's email has not been confirmed yet; the server has emailed a code. */
+export class EmailNotVerifiedError extends Error {
+  constructor(public email: string) {
+    super('Verify your email to continue.');
+    this.name = 'EmailNotVerifiedError';
+  }
+}
+
 const firstName = (profile: AuthProfile) => profile.name.split(/\s+/)[0];
 
 async function loadProfile(timeoutMs?: number, onStatus?: (status: number) => void) {
@@ -95,7 +103,13 @@ export const authService = {
   async signIn(email: string, password: string, remember: boolean) {
     const address = normalizeEmail(email);
     if (!password) throw new Error('Enter your password.');
-    const { token } = await api<{ token: string }>('/auth/login', { method: 'POST', auth: false, body: { email: address, password } });
+    let token: string;
+    try {
+      ({ token } = await api<{ token: string }>('/auth/login', { method: 'POST', auth: false, body: { email: address, password } }));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 403) throw new EmailNotVerifiedError(address);
+      throw error;
+    }
     await setToken(token, remember);
     rememberedEmail = remember ? address : '';
     return loadProfile();
@@ -141,17 +155,46 @@ export const authService = {
     }
   },
 
-  /** Creates the account, signs in and returns the first name for the welcome screen. */
-  async createAccount(name: string, email: string, password: string, agreed: boolean) {
+  /**
+   * Creates the account. The server emails a code and the person confirms it with verifyEmail
+   * (`verify` is the address it was sent to). A server that doesn't ask for a code signs in at once.
+   */
+  async createAccount(name: string, email: string, password: string, agreed: boolean): Promise<{ verify: string } | { firstName: string }> {
     if (!name.trim()) throw new Error('Enter your full name.');
     const address = normalizeEmail(email);
     checkPassword(password);
     if (!agreed) throw new Error('Accept the Terms of Service and Privacy Policy to continue.');
-    const { token } = await api<{ token: string }>('/auth/register', {
+    const { token } = await api<{ token?: string }>('/auth/register', {
       method: 'POST', auth: false, body: { name: name.trim(), email: address, password },
     });
+    if (!token) return { verify: address };
+    await setToken(token, true);
+    return { firstName: firstName(await loadProfile()) };
+  },
+
+  /** Confirms the emailed 6-digit code, signs in and returns the first name for the welcome screen. */
+  async verifyEmail(email: string, code: string) {
+    const digits = code.trim();
+    if (!/^\d{6}$/.test(digits)) throw new Error('Enter the 6-digit code.');
+    let token: string;
+    try {
+      ({ token } = await api<{ token: string }>('/auth/verify-email', { method: 'POST', auth: false, body: { email, code: digits } }));
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if (error.status === 400 && /expired/i.test(error.message)) throw new Error('This code has expired. Tap Resend code to get a new one.');
+        if (error.status === 400) throw new Error('That code isn’t right. Check it and try again.');
+        if (error.status === 429 && /wrong codes/i.test(error.message)) throw new Error('Too many wrong codes. Tap Resend code to get a new one.');
+        if (error.status === 409) throw new Error('This email is already verified. Sign in instead.');
+      }
+      throw error;
+    }
     await setToken(token, true);
     return firstName(await loadProfile());
+  },
+
+  /** Emails a new code. The server answers the same way whether or not the email has an account. */
+  async resendVerificationCode(email: string) {
+    await api('/auth/resend-verification', { method: 'POST', auth: false, body: { email } });
   },
 
   /** The server answers the same way whether or not the email has an account. */

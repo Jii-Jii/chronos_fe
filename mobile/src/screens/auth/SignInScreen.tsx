@@ -6,7 +6,7 @@ import { AuthInput } from '../../components/auth/AuthInput';
 import { AuthCheckbox, AuthLayout, AuthLink, AuthMessage, Heading, authStyles } from '../../components/auth/AuthLayout';
 import { GoogleSignIn } from '../../components/auth/GoogleButton';
 import { PasswordInput } from '../../components/auth/PasswordInput';
-import { authError, authService } from '../../services/authService';
+import { EmailNotVerifiedError, authError, authService } from '../../services/authService';
 import { canUseBrowserGoogleSignIn } from '../../services/googleSignIn';
 import type { AuthNavigation } from '../../types/auth';
 
@@ -34,7 +34,12 @@ export function SignInScreen({ navigation }: { navigation: AuthNavigation }) {
       await authService.signIn(email, password, remember);
       enterApp();
     } catch (reason) {
-      setError(authError(reason));
+      if (reason instanceof EmailNotVerifiedError) {
+        Keyboard.dismiss();
+        navigation.push({ name: 'VerifyEmail', email: reason.email });
+      } else {
+        setError(authError(reason));
+      }
     } finally {
       setBusy(false);
     }
