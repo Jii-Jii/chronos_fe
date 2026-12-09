@@ -6,14 +6,14 @@ import { AuthInput } from '../../components/auth/AuthInput';
 import { PasswordInput } from '../../components/auth/PasswordInput';
 import { AppScreen } from '../../components/main/AppScreen';
 import { ProfileAvatar } from '../../components/main/ProfileAvatar';
-import { authError, avatarImage } from '../../services/authService';
+import { authError } from '../../services/authService';
 import { spacing } from '../../theme/spacing';
 import type { AuthProfile } from '../../types/auth';
 
 export function EditProfileScreen({ profile, onBack, onSave }: {
   profile: AuthProfile | null;
   onBack: () => void;
-  onSave: (name: string, email: string, photo?: string, currentPassword?: string) => Promise<void>;
+  onSave: (name: string, email: string, currentPassword?: string) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const styles = useStyles();
@@ -32,7 +32,7 @@ export function EditProfileScreen({ profile, onBack, onSave }: {
     working.current = true;
     setBusy('saving');
     try {
-      await onSave(name, email, undefined, emailChanged ? password : undefined);
+      await onSave(name, email, emailChanged ? password : undefined);
     } catch (reason) {
       setError(authError(reason));
     } finally {
@@ -44,7 +44,7 @@ export function EditProfileScreen({ profile, onBack, onSave }: {
   return (
     <AppScreen title={t('Edit Profile')} left={{ label: 'Go back', icon: 'back', onPress: onBack, disabled: !!busy }}>
       <View style={styles.photo}>
-        <ProfileAvatar name={name.trim() || profile?.name || ''} image={avatarImage(profile)} />
+        <ProfileAvatar name={name.trim() || profile?.name || ''} />
       </View>
       <AuthInput label={t("Display name")} icon="user" value={name} onChangeText={text => { setName(text); setError(''); }}
         editable={!busy} autoCapitalize="words" autoComplete="name" />

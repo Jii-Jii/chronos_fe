@@ -66,7 +66,7 @@ export function ScheduleHome({ selected, events, eventsByDate, loadFailed, onRet
             {profile ? (
               <Pressable accessibilityRole="button" accessibilityLabel={t('Edit Profile')} disabled={!profile.onPress}
                 onPress={profile.onPress} style={({ pressed }) => pressed && styles.pressed}>
-                <ProfileAvatar name={profile.name} image={profile.image} size={44} />
+                <ProfileAvatar name={profile.name} size={44} />
               </Pressable>
             ) : <View style={styles.menuSpace} />}
           </View>

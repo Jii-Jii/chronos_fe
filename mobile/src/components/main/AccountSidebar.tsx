@@ -4,7 +4,6 @@ import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View,
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import appConfig from '../../../app.json';
-import { avatarImage } from '../../services/authService';
 import type { AuthProfile } from '../../types/auth';
 import { AuthIcon, type IconName } from '../auth/AuthIcon';
 import { ProfileAvatar } from './ProfileAvatar';
@@ -60,7 +59,7 @@ export function AccountSidebar({ profile, items, settings, onClose, onSignOut, o
               <View style={styles.profile}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`${t('Edit profile for {name}', { name })}, ${email}`}
                   onPress={onEditProfile} style={({ pressed }) => [styles.profileLink, pressed && styles.pressed]}>
-                  <ProfileAvatar name={name} image={avatarImage(profile)} />
+                  <ProfileAvatar name={name} />
                   <View style={styles.identity}>
                     <Text style={styles.name}>{name}</Text>
                     <Text style={styles.email}>{email}</Text>

@@ -38,7 +38,7 @@ import { EditProfileScreen } from '../screens/settings/EditProfileScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { errorMessage } from '../services/api';
 import { cancelBooking, loadBookings, type MyBooking } from '../services/bookings';
-import { authService, avatarImage } from '../services/authService';
+import { authService } from '../services/authService';
 import { clearReminders, syncReminders } from '../services/reminders';
 import {
   SoldOutError,
@@ -432,10 +432,10 @@ export function MainNavigator({
     setMenuOpen(false);
   }
 
-  async function saveProfile(name: string, email: string, photo?: string, currentPassword?: string) {
+  async function saveProfile(name: string, email: string, currentPassword?: string) {
     writeInProgress.current = true;
     try {
-      const updated = await authService.updateProfile(name, email, photo, currentPassword);
+      const updated = await authService.updateProfile(name, email, currentPassword);
       Keyboard.dismiss();
       setProfile(updated);
       setDining(current =>
@@ -746,7 +746,6 @@ export function MainNavigator({
       <HeaderProfileContext.Provider
         value={{
           name: profile?.name ?? '',
-          image: avatarImage(profile),
           onPress: editingProfile || saving ? undefined : openProfile,
         }}
       >

@@ -336,7 +336,6 @@ const thai: Record<string, string> = {
   'Enter your current password to change your email.': 'กรอกรหัสผ่านปัจจุบันเพื่อเปลี่ยนอีเมล',
   'You sign in with Google, so your email can’t be changed here.': 'คุณลงชื่อเข้าใช้ด้วย Google จึงเปลี่ยนอีเมลที่นี่ไม่ได้',
   'Accounts that sign in with Google can’t change their email.': 'บัญชีที่ลงชื่อเข้าใช้ด้วย Google เปลี่ยนอีเมลไม่ได้',
-  'Couldn’t upload your photo. Try again.': 'อัปโหลดรูปภาพไม่ได้ โปรดลองอีกครั้ง',
   'Find a table': 'ค้นหาโต๊ะ',
   '{date} · Table for 2': '{date} · โต๊ะสำหรับ 2 คน',
   'Available {date}': 'ว่าง {date}',

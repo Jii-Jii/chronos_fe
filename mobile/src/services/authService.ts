@@ -1,10 +1,9 @@
 import { Platform } from 'react-native';
-import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import type { AuthProfile } from '../types/auth';
-import { ApiError, api, apiUrl, authHeaders, clearToken, errorMessage, hasToken, loadToken, setSessionExpiredHandler, setToken } from './api';
+import { ApiError, api, clearToken, errorMessage, hasToken, loadToken, setSessionExpiredHandler, setToken } from './api';
 import { passwordRules } from './passwordRules';
 
-type ApiUser = { name: string | null; email: string; hasPassword?: boolean; avatarUrl?: string | null };
+type ApiUser = { name: string | null; email: string; hasPassword?: boolean };
 
 let session: AuthProfile | null = null;
 let rememberedEmail = '';
@@ -13,7 +12,6 @@ function toProfile(user: ApiUser): AuthProfile {
   return {
     name: user.name?.trim() || user.email.split('@')[0],
     email: user.email,
-    avatarUrl: user.avatarUrl ?? undefined,
     hasPassword: user.hasPassword !== false,
   };
 }
@@ -47,20 +45,6 @@ async function loadProfile(timeoutMs?: number, onStatus?: (status: number) => vo
   const { user } = await api<{ user: ApiUser }>('/users/me', { timeoutMs, onStatus });
   session = toProfile(user);
   return session;
-}
-
-// The API accepts JPEG, PNG or WebP up to 512 KB, so shrink the picked photo first.
-async function uploadAvatar(uri: string) {
-  const image = await manipulateAsync(uri, [{ resize: { width: 512 } }], { compress: 0.8, format: SaveFormat.JPEG });
-  const form = new FormData();
-  if (Platform.OS === 'web') {
-    form.append('avatar', await (await fetch(image.uri)).blob(), 'avatar.jpg');
-  } else {
-    // React Native's FormData takes a file descriptor instead of a Blob.
-    form.append('avatar', { uri: image.uri, name: 'avatar.jpg', type: 'image/jpeg' } as unknown as Blob);
-  }
-  const { user } = await api<{ user: ApiUser }>('/users/me/avatar', { method: 'PUT', form });
-  return toProfile(user);
 }
 
 export const authService = {
@@ -220,7 +204,7 @@ export const authService = {
   },
 
   /** `currentPassword` is required by the server when the email changes. */
-  async updateProfile(displayName: string, email: string, photoUri?: string, currentPassword?: string) {
+  async updateProfile(displayName: string, email: string, currentPassword?: string) {
     if (!session) throw new Error('Sign in to update your profile.');
     const name = displayName.trim();
     if (!name) throw new Error('Enter a display name.');
@@ -239,22 +223,8 @@ export const authService = {
       session = toProfile(user);
       if (rememberedEmail) rememberedEmail = session.email;
     }
-    if (photoUri) {
-      try {
-        session = await uploadAvatar(photoUri);
-      } catch (error) {
-        throw new Error(error instanceof ApiError ? error.message : 'Couldn’t upload your photo. Try again.');
-      }
-    }
     return session;
   },
 };
-
-/** Image source for a profile picture; the API only serves it with the session token. */
-export function avatarImage(profile: AuthProfile | null) {
-  return profile?.avatarUrl ? { uri: `${apiUrl}${profile.avatarUrl}`, headers: authHeaders() } : undefined;
-}
-
-export type AvatarImage = ReturnType<typeof avatarImage>;
 
 export const authError = (error: unknown) => errorMessage(error);
