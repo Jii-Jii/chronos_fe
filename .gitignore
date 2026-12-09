@@ -24,6 +24,7 @@ Thumbs.db
 build/
 android/app/build/
 ios/build/
+/android/.gradle/
 
 # Native credentials
 *.jks
